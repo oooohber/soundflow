@@ -1,0 +1,146 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+
+  /* Default tokens (Studio Mint + Obsidian) — updated dynamically by themeEngine.ts */
+  --sf-bg: #0b0d11;
+  --sf-bg-rgb: 11 13 17;
+  --sf-panel: #0f1217;
+  --sf-panel-rgb: 15 18 23;
+  --sf-surface: #14181f;
+  --sf-surface-rgb: 20 24 31;
+  --sf-elevated: #1b212b;
+  --sf-elevated-rgb: 27 33 43;
+  --sf-input: #080a0d;
+  --sf-input-rgb: 8 10 13;
+  --sf-border: #212834;
+  --sf-border-rgb: 33 40 52;
+  --sf-border-strong: #313b4c;
+  --sf-border-strong-rgb: 49 59 76;
+  --sf-text: #e8edf4;
+  --sf-text-rgb: 232 237 244;
+  --sf-text-muted: #8c96a6;
+  --sf-text-muted-rgb: 140 150 166;
+  --sf-text-dim: #5d6777;
+  --sf-text-dim-rgb: 93 103 119;
+
+  --sf-accent: #2dd4a0;
+  --sf-accent-rgb: 45 212 160;
+  --sf-accent-fg: #070a0d;
+  --sf-accent-fg-rgb: 7 10 13;
+
+  --sf-secondary: #4fa8d8;
+  --sf-secondary-rgb: 79 168 216;
+  --sf-secondary-fg: #070a0d;
+  --sf-secondary-fg-rgb: 7 10 13;
+
+  --sf-tertiary: #9089e8;
+  --sf-tertiary-rgb: 144 137 232;
+  --sf-tertiary-fg: #070a0d;
+  --sf-tertiary-fg-rgb: 7 10 13;
+
+  --sf-ok: #34d399;
+  --sf-ok-rgb: 52 211 153;
+  --sf-warn: #f0a83c;
+  --sf-warn-rgb: 240 168 60;
+  --sf-danger: #e8535b;
+  --sf-danger-rgb: 232 83 91;
+
+  --sf-meter-primary-low: #159a73;
+  --sf-meter-primary-high: #2dd4a0;
+  --sf-meter-secondary-low: #2f7aa8;
+  --sf-meter-secondary-high: #4fa8d8;
+
+  /* Fluid Borderless Studio glass & motion tokens */
+  --sf-glass: rgba(255, 255, 255, 0.045);
+  --sf-glass-hover: rgba(255, 255, 255, 0.08);
+  --sf-glass-active: rgba(255, 255, 255, 0.12);
+  --sf-rim: rgba(255, 255, 255, 0.065);
+  --sf-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --sf-ease-in-out: cubic-bezier(0.42, 0, 0.2, 1);
+}
+
+body {
+  background-color: var(--sf-bg);
+  color: var(--sf-text);
+}
+
+::selection {
+  background-color: rgb(var(--sf-accent-rgb) / 0.28);
+  color: var(--sf-text);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sf-border-strong) var(--sf-bg);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--sf-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--sf-border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--sf-text-dim-rgb) / 0.9);
+}
+
+@keyframes sf-cat-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.sf-cat-pop {
+  animation: sf-cat-pop 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sf-fluid-panel {
+  background-color: rgb(var(--sf-panel-rgb) / 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: inset 0 0 0 1px var(--sf-rim), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.sf-fluid-card {
+  background-color: var(--sf-glass);
+  transition: background-color 180ms var(--sf-ease-out), transform 110ms var(--sf-ease-out);
+}
+
+.sf-fluid-card:hover {
+  background-color: var(--sf-glass-hover);
+}
+
+.sf-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sf-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.sf-lyrics-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%);
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for SoundFlow Mixer",
+  "windows": ["main", "lyrics"],
+  "permissions": ["core:default"]
+}

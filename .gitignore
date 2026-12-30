@@ -1,0 +1,20 @@
+# Signing keys & local secrets
+*.jks
+*.keystore
+android/keystore.properties
+android/local.properties
+
+# Dependencies & build artifacts
+node_modules/
+desktop/node_modules/
+desktop/dist/
+desktop/src-tauri/target/
+android/.gradle/
+android/build/
+android/app/build/
+*.apk
+*.exe
+*.log
+.DS_Store
+Thumbs.db
+SHA256SUMS.txt
