@@ -38,18 +38,6 @@ const CABLE_CHECKS = [
     match: (name: string) =>
       /cable (input|output)/i.test(name) && !/hi-fi|16\s*ch/i.test(name),
   },
-  {
-    id: "hifi",
-    label: "VB-Audio Hi-Fi Cable (DESKTOP)",
-    url: "https://vb-audio.com/Cable/index.htm#DownloadASIOBridge",
-    match: (name: string) => /hi-fi cable/i.test(name),
-  },
-  {
-    id: "vac",
-    label: "VAC Lite — Line 1 (CALL / Discord)",
-    url: "https://vac.muzychenko.net/en/download.htm",
-    match: (name: string) => /line 1/i.test(name),
-  },
 ];
 
 export const OnboardingModal: React.FC<OnboardingModalProps> = ({
@@ -170,7 +158,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
         {/* Stepper pills */}
         <div className="px-5 pt-4 flex items-center gap-2">
-          {["1. Cabos Virtuais", "2. Auto-Configurar", "3. Bandeja & App"].map(
+          {["1. VB-CABLE", "2. Auto-Configurar", "3. Bandeja & App"].map(
             (label, idx) => (
               <button
                 key={label}
@@ -194,11 +182,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           {step === 0 && (
             <>
               <p className="leading-relaxed">
-                Para separar <strong className="text-sf-text">Mic</strong>,{" "}
-                <strong className="text-sf-text">Desktop</strong> e{" "}
-                <strong className="text-sf-text">Call</strong> em canais independentes,
-                recomendamos estes 3 cabos virtuais gratuitos e assinados (100%
-                seguros para Vanguard/VAC/EAC):
+                O {BRAND.name} precisa apenas do{" "}
+                <strong className="text-sf-text">VB-CABLE</strong> (gratuito, assinado e
+                incluso no instalador) para enviar o microfone tratado no{" "}
+                <strong className="text-sf-text">BUS 1</strong> (100% seguro para
+                Vanguard/VAC/EAC). Jogos, Browser e Discord são separados nativamente
+                pelo <strong className="text-sf-text">App Routing</strong> (ícone{" "}
+                <strong className="text-sf-text">XLR</strong> / WASAPI Process Loopback),
+                sem instalar outros programas.
               </p>
 
               <div className="space-y-2">
@@ -302,8 +293,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             <>
               <p className="leading-relaxed">
                 Clique abaixo para o {BRAND.name} mapear automaticamente seu microfone,
-                fone, cabos virtuais e corrigir os padrões de áudio do Windows em 1
-                clique.
+                fone, <strong className="text-sf-text">VB-CABLE (BUS 1)</strong> e
+                definir o microfone padrão do Windows em 1 clique.
               </p>
 
               <button

@@ -718,6 +718,24 @@ pub(crate) fn auto_patch_config_with_snapshot(
         }
     }
 
+    // Never keep an input channel looping back an active output/bus render endpoint (e.g. BUS 1 CABLE Input)
+    for ch in &mut cfg.inputs {
+        if let state::InputSource::SystemLoopback { ref device_id, .. } = ch.source {
+            if used_render_ids
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case(device_id))
+            {
+                ch.source = state::InputSource::None;
+            }
+        }
+        ch.extra_sources.retain(|src| match src {
+            state::InputSource::SystemLoopback { device_id, .. } => !used_render_ids
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case(device_id)),
+            _ => true,
+        });
+    }
+
     // 4. Patch every Input channel cleanly (never feeding an output device back into itself!)
     for ch in &mut cfg.inputs {
         if matches!(ch.source, state::InputSource::Soundboard)
@@ -2183,5 +2201,113 @@ mod tests {
         super::auto_patch_config(&mut cfg, true);
         let preserved = cfg.inputs.iter().find(|c| c.id == sfx_id).unwrap();
         assert_eq!(preserved.source, crate::state::InputSource::Soundboard);
+    }
+
+    #[test]
+    fn auto_patch_vb_cable_only_setup_is_clean_and_avoids_bus_loopback() {
+        use crate::state::{AudioAppInfo, AudioDeviceInfo, InputSource, MixerConfig};
+
+        let devices = vec![
+            AudioDeviceInfo {
+                id: "ren-fuxi".to_string(),
+                name: "Fones de ouvido (Fuxi-H3)".to_string(),
+                kind: "render".to_string(),
+                is_default: true,
+            },
+            AudioDeviceInfo {
+                id: "cap-fuxi".to_string(),
+                name: "Microfone (Fuxi-H3)".to_string(),
+                kind: "capture".to_string(),
+                is_default: true,
+            },
+            AudioDeviceInfo {
+                id: "ren-vbcable".to_string(),
+                name: "CABLE Input (VB-Audio Virtual Cable)".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "cap-vbcable".to_string(),
+                name: "CABLE Output (VB-Audio Virtual Cable)".to_string(),
+                kind: "capture".to_string(),
+                is_default: false,
+            },
+        ];
+
+        let apps = vec![
+            AudioAppInfo {
+                pid: 1001,
+                process_name: "chrome.exe".to_string(),
+                display_name: "Google Chrome".to_string(),
+                is_playing: true,
+                device_name: "Fones de ouvido (Fuxi-H3)".to_string(),
+                is_open: true,
+                routed_device_id: None,
+                routed_device_name: None,
+                registry_key: None,
+                volume: 1.0,
+                muted: false,
+                peak_db: -20.0,
+            },
+            AudioAppInfo {
+                pid: 1002,
+                process_name: "discord.exe".to_string(),
+                display_name: "Discord".to_string(),
+                is_playing: false,
+                device_name: "Fones de ouvido (Fuxi-H3)".to_string(),
+                is_open: true,
+                routed_device_id: None,
+                routed_device_name: None,
+                registry_key: None,
+                volume: 1.0,
+                muted: false,
+                peak_db: -60.0,
+            },
+        ];
+
+        let mut cfg = MixerConfig::default();
+        cfg.hide_third_party_audio_devices = true;
+        // Simulate a stale config where DESKTOP accidentally looped back BUS 1's CABLE Input
+        if let Some(desktop) = cfg.inputs.iter_mut().find(|c| c.name.eq_ignore_ascii_case("DESKTOP")) {
+            desktop.source = InputSource::SystemLoopback {
+                device_id: "ren-vbcable".to_string(),
+                device_name: "CABLE Input (VB-Audio Virtual Cable)".to_string(),
+            };
+        }
+
+        // First test force_all = false to ensure stale loopback is cleared even without full re-patch
+        super::auto_patch_config_with_snapshot(&mut cfg, &devices, &apps, false);
+        assert_eq!(cfg.hw_outputs[0].device_id.as_deref(), Some("ren-fuxi"));
+        assert_eq!(cfg.buses[0].device_id.as_deref(), Some("ren-vbcable"));
+        assert_eq!(cfg.buses[1].device_id, None);
+        assert_eq!(cfg.buses[2].device_id, None);
+
+        let mic = cfg.inputs.iter().find(|c| c.name == "MIC").unwrap();
+        assert_eq!(
+            mic.source,
+            InputSource::HardwareMic {
+                device_id: "cap-fuxi".to_string(),
+                device_name: "Microfone (Fuxi-H3)".to_string(),
+            }
+        );
+
+        let browser = cfg.inputs.iter().find(|c| c.name == "BROWSER").unwrap();
+        assert!(matches!(browser.source, InputSource::AppProcess { pid: 1001, .. }));
+
+        let discord = cfg.inputs.iter().find(|c| c.name == "DISCORD").unwrap();
+        assert!(matches!(discord.source, InputSource::AppProcess { pid: 1002, .. }));
+
+        let game = cfg.inputs.iter().find(|c| c.name == "GAME").unwrap();
+        assert_eq!(game.source, InputSource::None);
+
+        let desktop = cfg.inputs.iter().find(|c| c.name == "DESKTOP").unwrap();
+        assert_eq!(desktop.source, InputSource::None);
+
+        // Ensure no input channel loops back CABLE Input
+        for ch in &cfg.inputs {
+            if let InputSource::SystemLoopback { ref device_id, .. } = ch.source {
+                assert_ne!(device_id, "ren-vbcable");
+            }
+        }
     }
 }

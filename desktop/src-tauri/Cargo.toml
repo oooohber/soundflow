@@ -1,6 +1,6 @@
 [package]
 name = "soundflow"
-version = "0.9.2"
+version = "0.9.3"
 description = "Low-latency Windows audio mixer & DSP engine with Android remote control"
 authors = ["SoundFlow"]
 edition = "2021"
