@@ -23,6 +23,42 @@ pub fn ensure_com() {
     }
 }
 
+pub fn is_third_party_audio_app_device(name: &str) -> bool {
+    let l = name.to_lowercase();
+    if l.contains("voicemeeter") {
+        return true;
+    }
+    if l.contains("vb-audio")
+        || l.contains("hi-fi cable")
+        || l.contains("cable input")
+        || l.contains("cable output")
+        || l.contains("cable-a")
+        || l.contains("cable-b")
+        || l.contains("cable-c")
+        || l.contains("cable-d")
+    {
+        return false;
+    }
+    if l.contains("patchd")
+        || l.contains("steelseries sonar")
+        || l.split(|c: char| !c.is_alphanumeric()).any(|t| t == "sonar")
+        || l.contains("elgato wave")
+        || l.contains("wave link")
+        || l.contains("wavelink")
+        || l.contains("nvidia broadcast")
+        || l.contains("krisp")
+        || l.contains("voicemod")
+        || l.contains("razer thx")
+        || l.contains("thx spatial")
+        || l.contains("virtual audio cable")
+        || l.contains("steam streaming")
+        || l.contains("oculus virtual")
+    {
+        return true;
+    }
+    false
+}
+
 unsafe fn get_device_id(device: &IMMDevice) -> Option<String> {
     let id_pwstr: PWSTR = device.GetId().ok()?;
     let s = id_pwstr.to_string().ok();
@@ -521,4 +557,73 @@ pub fn set_app_session_volume(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_third_party_audio_app_device;
+
+    #[test]
+    fn official_vb_cables_are_not_third_party() {
+        assert!(!is_third_party_audio_app_device(
+            "CABLE Input (VB-Audio Virtual Cable)"
+        ));
+        assert!(!is_third_party_audio_app_device(
+            "CABLE Output (VB-Audio Virtual Cable)"
+        ));
+        assert!(!is_third_party_audio_app_device(
+            "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)"
+        ));
+        assert!(!is_third_party_audio_app_device(
+            "CABLE-A Input (VB-Audio Cable A)"
+        ));
+        assert!(!is_third_party_audio_app_device(
+            "CABLE-B Output (VB-Audio Cable B)"
+        ));
+        assert!(!is_third_party_audio_app_device(
+            "CABLE-C Input (VB-Audio Cable C)"
+        ));
+        assert!(!is_third_party_audio_app_device(
+            "CABLE-D Output (VB-Audio Cable D)"
+        ));
+    }
+
+    #[test]
+    fn physical_hardware_and_non_word_matches_are_not_third_party() {
+        assert!(!is_third_party_audio_app_device("Fones de ouvido (Fuxi-H3)"));
+        assert!(!is_third_party_audio_app_device("Microfone (HyperX QuadCast)"));
+        assert!(!is_third_party_audio_app_device(
+            "LG FULL HD (NVIDIA High Definition Audio)"
+        ));
+        assert!(!is_third_party_audio_app_device("Realtek Digital Output"));
+        assert!(!is_third_party_audio_app_device("Panasonic Audio"));
+    }
+
+    #[test]
+    fn third_party_audio_apps_are_detected() {
+        let cases = [
+            "Voicemeeter Input (VB-Audio Voicemeeter VAIO)",
+            "Voicemeeter Out B1",
+            "Patchd Bus 5",
+            "SteelSeries Sonar - Gaming",
+            "Sonar Microphone",
+            "Elgato Wave Link",
+            "Wave Link Stream",
+            "WaveLink SFX",
+            "Microphone (NVIDIA Broadcast)",
+            "Krisp Microphone",
+            "Voicemod Virtual Audio Device",
+            "Razer THX Spatial Audio",
+            "THX Spatial - Synapse",
+            "Line 1 (Virtual Audio Cable)",
+            "Steam Streaming Speakers",
+            "Headphones (Oculus Virtual Audio Device)",
+        ];
+        for name in cases {
+            assert!(
+                is_third_party_audio_app_device(name),
+                "expected third-party match for: {name}"
+            );
+        }
+    }
 }

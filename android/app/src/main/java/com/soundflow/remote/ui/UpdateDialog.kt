@@ -21,8 +21,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,7 +60,6 @@ fun UpdateDialog(
         AppUpdater.getAppVersionInfo(context)
     }
 
-    var manifestUrl by remember { mutableStateOf(AppUpdater.loadUpdateUrl(context)) }
     var state by remember { mutableStateOf(UpdateCheckState()) }
 
     val busy = state.checking || state.downloading
@@ -120,58 +117,61 @@ fun UpdateDialog(
                     }
                 }
 
-                OutlinedTextField(
-                    value = manifestUrl,
-                    onValueChange = {
-                        manifestUrl = it
-                        AppUpdater.saveUpdateUrl(context, it)
-                        if (state.error != null || state.upToDate) {
-                            state = state.copy(error = null, upToDate = false)
-                        }
-                    },
-                    enabled = !busy,
-                    label = { Text("Repositório GitHub (usuario/repo)") },
-                    placeholder = {
-                        Text(
-                            AppUpdater.DEFAULT_GITHUB_REPO,
-                            fontSize = 11.sp,
-                            color = StudioColors.Dim,
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = StudioColors.Cyan.copy(alpha = 0.65f),
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedContainerColor = Color.White.copy(alpha = 0.06f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.055f),
-                        disabledContainerColor = Color.White.copy(alpha = 0.03f),
-                        disabledBorderColor = Color.Transparent,
-                        focusedTextColor = StudioColors.Text,
-                        unfocusedTextColor = StudioColors.Text,
-                        disabledTextColor = StudioColors.Muted,
-                        focusedLabelColor = StudioColors.Cyan,
-                        unfocusedLabelColor = StudioColors.Muted,
-                        cursorColor = StudioColors.Cyan,
-                    ),
+                FluidSurface(
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    radius = 12.dp,
+                    containerColor = Color.White.copy(alpha = 0.055f),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Canal oficial",
+                                color = StudioColors.Muted,
+                                fontSize = 11.sp,
+                            )
+                            Text(
+                                AppUpdater.DEFAULT_GITHUB_REPO,
+                                color = StudioColors.Text,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        FluidSurface(
+                            radius = 999.dp,
+                            containerColor = StudioColors.Mint.copy(alpha = 0.14f),
+                        ) {
+                            Text(
+                                "FIXO",
+                                color = StudioColors.Mint,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+                            )
+                        }
+                    }
+                }
 
                 Text(
-                    "Use usuario/repo (GitHub) ou, opcionalmente, uma URL de manifesto JSON.",
+                    "Repositório fixo · verificado via HTTPS + SHA-256.",
                     color = StudioColors.Dim,
                     fontSize = 11.sp,
                 )
 
                 Button(
                     onClick = {
-                        val trimmed = manifestUrl.trim()
-                        val target = trimmed.ifBlank { AppUpdater.DEFAULT_GITHUB_REPO }
-                        AppUpdater.saveUpdateUrl(context, trimmed)
+                        AppUpdater.saveUpdateUrl(context, AppUpdater.DEFAULT_GITHUB_REPO)
                         state = UpdateCheckState(checking = true)
                         scope.launch {
                             val result = AppUpdater.checkForUpdate(
-                                manifestUrl = target,
+                                manifestUrl = AppUpdater.DEFAULT_GITHUB_REPO,
                                 currentVersionCode = currentVersionCode,
                                 currentVersionName = currentVersionName,
                             )

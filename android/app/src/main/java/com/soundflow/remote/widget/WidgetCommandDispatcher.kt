@@ -25,7 +25,31 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+enum class WidgetDispatchStatus {
+    SENT,
+    NOT_CONFIGURED,
+    BUTTON_MISSING,
+    AUTH_ERROR,
+    OFFLINE,
+}
+
+data class WidgetDispatchResult(
+    val status: WidgetDispatchStatus,
+    val label: String,
+)
+
+data class WidgetThemeColors(
+    val panelBg: Int,
+    val padBg: Int,
+    val textPrimary: Int,
+    val textMuted: Int,
+    val accent: Int,
+    val danger: Int,
+)
+
 object WidgetCommandDispatcher {
+    const val MAX_WIDGET_PINNED_BUTTONS = 8
+
     private const val PREFS_NAME = "soundflow_remote"
     private const val KEY_IP = "ip"
     private const val KEY_PORT = "port"
@@ -35,6 +59,10 @@ object WidgetCommandDispatcher {
     private const val KEY_THEME_PALETTE = "remote_theme_palette_v1"
 
     private const val DEFAULT_PORT = 9753
+    private const val DEFAULT_PANEL_BG = "#EE0E1117"
+    private const val DEFAULT_PAD_BG = "#12FFFFFF"
+    private const val DEFAULT_TEXT_PRIMARY = "#F2FFFFFF"
+    private const val DEFAULT_TEXT_MUTED = "#8C96A6"
     private const val DEFAULT_MINT = "#2DD4A0"
     private const val DEFAULT_CYAN = "#4FA8D8"
     private const val DEFAULT_PURPLE = "#9089E8"
@@ -78,8 +106,80 @@ object WidgetCommandDispatcher {
         }
     }
 
-    fun loadPinnedButtons(context: Context): List<DeckButton> =
-        loadAllButtons(context).filter { it.pinnedToWidget }.take(4)
+    fun loadPinnedButtons(
+        context: Context,
+        maxCount: Int = MAX_WIDGET_PINNED_BUTTONS,
+    ): List<DeckButton> =
+        loadAllButtons(context)
+            .filter { it.pinnedToWidget }
+            .take(maxCount.coerceAtLeast(0))
+
+    fun loadWidgetThemeColors(context: Context): WidgetThemeColors {
+        val palette = loadThemePalette(context)
+        val rawPanel = parseHexColor(
+            palette?.panel ?: DEFAULT_PANEL_BG,
+            Color.parseColor(DEFAULT_PANEL_BG),
+        )
+        val panelBg = Color.argb(
+            0xEE,
+            Color.red(rawPanel),
+            Color.green(rawPanel),
+            Color.blue(rawPanel),
+        )
+        val rawPad = parseHexColor(
+            palette?.surface ?: DEFAULT_PAD_BG,
+            Color.parseColor(DEFAULT_PAD_BG),
+        )
+        val padBg = if (palette != null) {
+            Color.argb(0x1C, 255, 255, 255).let {
+                // Subtle glass lift harmonized with dark surface luminance.
+                val avg = (Color.red(rawPad) + Color.green(rawPad) + Color.blue(rawPad)) / 3
+                if (avg > 120) Color.parseColor(DEFAULT_PAD_BG)
+                else Color.argb(0xC8, Color.red(rawPad), Color.green(rawPad), Color.blue(rawPad))
+            }
+        } else {
+            Color.parseColor(DEFAULT_PAD_BG)
+        }
+        val textPrimary = parseHexColor(
+            palette?.text ?: DEFAULT_TEXT_PRIMARY,
+            Color.parseColor(DEFAULT_TEXT_PRIMARY),
+        )
+        val textMuted = parseHexColor(
+            palette?.textMuted ?: DEFAULT_TEXT_MUTED,
+            Color.parseColor(DEFAULT_TEXT_MUTED),
+        )
+        val accent = parseHexColor(
+            palette?.accent ?: DEFAULT_MINT,
+            Color.parseColor(DEFAULT_MINT),
+        )
+        val danger = parseHexColor(
+            palette?.danger ?: DEFAULT_DANGER,
+            Color.parseColor(DEFAULT_DANGER),
+        )
+        return WidgetThemeColors(
+            panelBg = panelBg,
+            padBg = padBg,
+            textPrimary = textPrimary,
+            textMuted = textMuted,
+            accent = accent,
+            danger = danger,
+        )
+    }
+
+    internal fun actionSubtitle(button: DeckButton): String = when (button.actionType) {
+        "TOGGLE_INPUT_MUTE", "TOGGLE_OUTPUT_MUTE" -> "Mute"
+        "TOGGLE_INPUT_SOLO" -> "Solo"
+        "TOGGLE_INPUT_FX" -> "FX"
+        "PLAY_SFX" -> "SFX"
+        "STOP_ALL_SFX" -> "Parar SFX"
+        "MEDIA" -> "Mídia"
+        "MACRO" -> "Macro"
+        "TOGGLE_ROUTE" -> "Rota"
+        "SET_INPUT_VOLUME", "ADJUST_INPUT_VOLUME", "ADJUST_OUTPUT_VOLUME" -> "Volume"
+        "APPLY_PERSONA" -> "Preset"
+        "TOGGLE_DSP_NODE" -> "Efeito"
+        else -> "Atalho"
+    }
 
     fun loadAccentColor(context: Context, colorKey: String): Int {
         val palette = loadThemePalette(context)
@@ -104,12 +204,21 @@ object WidgetCommandDispatcher {
     }
 
     fun dispatchButtonAction(context: Context, buttonId: String, onFinished: () -> Unit) {
+        dispatchButtonAction(context, buttonId) { _ -> onFinished() }
+    }
+
+    fun dispatchButtonAction(
+        context: Context,
+        buttonId: String,
+        onFinished: (WidgetDispatchResult) -> Unit,
+    ) {
         val finished = AtomicBoolean(false)
         val wsRef = AtomicReference<WebSocket?>(null)
         val timeoutFutureRef = AtomicReference<ScheduledFuture<*>?>(null)
         val closeFutureRef = AtomicReference<ScheduledFuture<*>?>(null)
+        val buttonLabelRef = AtomicReference("")
 
-        fun finish(closeSocket: Boolean = false) {
+        fun finish(status: WidgetDispatchStatus, closeSocket: Boolean = false) {
             if (!finished.compareAndSet(false, true)) return
             timeoutFutureRef.getAndSet(null)?.cancel(false)
             closeFutureRef.getAndSet(null)?.cancel(false)
@@ -120,15 +229,16 @@ object WidgetCommandDispatcher {
                 } catch (_: Exception) {
                 }
             }
-            onFinished()
+            onFinished(WidgetDispatchResult(status = status, label = buttonLabelRef.get()))
         }
 
         try {
             val button = loadAllButtons(context).firstOrNull { it.id == buttonId }
             if (button == null) {
-                finish()
+                finish(WidgetDispatchStatus.BUTTON_MISSING)
                 return
             }
+            buttonLabelRef.set(button.label.ifBlank { actionSubtitle(button) })
 
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val ip = prefs.getString(KEY_IP, null)?.trim().orEmpty()
@@ -136,31 +246,49 @@ object WidgetCommandDispatcher {
             val token = prefs.getString(KEY_TOKEN, null)?.trim().orEmpty()
 
             if (ip.isBlank() || token.isBlank()) {
-                finish()
+                finish(WidgetDispatchStatus.NOT_CONFIGURED)
                 return
             }
 
-            timeoutFutureRef.set(
-                scheduler.schedule({ finish(closeSocket = true) }, SAFETY_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            )
-
             val authenticated = AtomicBoolean(false)
             val commandsDispatched = AtomicBoolean(false)
+            val sentAny = AtomicBoolean(false)
+
+            timeoutFutureRef.set(
+                scheduler.schedule(
+                    {
+                        val status = if (sentAny.get()) WidgetDispatchStatus.SENT else WidgetDispatchStatus.OFFLINE
+                        finish(status = status, closeSocket = true)
+                    },
+                    SAFETY_TIMEOUT_MS,
+                    TimeUnit.MILLISECONDS,
+                )
+            )
 
             fun sendAndClose(ws: WebSocket, commands: List<String>) {
                 if (commands.isEmpty()) {
-                    finish(closeSocket = true)
+                    finish(WidgetDispatchStatus.BUTTON_MISSING, closeSocket = true)
                     return
                 }
+                var anySent = false
                 commands.forEach { payload ->
                     try {
-                        ws.send(payload)
+                        if (ws.send(payload)) {
+                            anySent = true
+                        }
                     } catch (_: Exception) {
                     }
                 }
-                val future = scheduler.schedule({
-                    finish(closeSocket = true)
-                }, CLOSE_DELAY_MS, TimeUnit.MILLISECONDS)
+                sentAny.set(anySent)
+                if (!anySent) {
+                    finish(WidgetDispatchStatus.OFFLINE, closeSocket = true)
+                    return
+                }
+                val future = scheduler.schedule(
+                    { finish(WidgetDispatchStatus.SENT, closeSocket = true) },
+                    CLOSE_DELAY_MS,
+                    TimeUnit.MILLISECONDS,
+                )
                 closeFutureRef.set(future)
             }
 
@@ -187,9 +315,11 @@ object WidgetCommandDispatcher {
                                     }
                                 }.toString()
                                 try {
-                                    webSocket.send(authPayload)
+                                    if (!webSocket.send(authPayload)) {
+                                        finish(WidgetDispatchStatus.OFFLINE, closeSocket = true)
+                                    }
                                 } catch (_: Exception) {
-                                    finish(closeSocket = true)
+                                    finish(WidgetDispatchStatus.OFFLINE, closeSocket = true)
                                 }
                             }
                             "AuthOk" -> {
@@ -201,7 +331,7 @@ object WidgetCommandDispatcher {
                                 }
                             }
                             "AuthError" -> {
-                                finish(closeSocket = true)
+                                finish(WidgetDispatchStatus.AUTH_ERROR, closeSocket = true)
                             }
                             "StateSync" -> {
                                 if (!authenticated.get() || !needsStateSync(button.actionType)) {
@@ -215,22 +345,25 @@ object WidgetCommandDispatcher {
                         }
                     } catch (_: Exception) {
                         if (commandsDispatched.get()) {
-                            finish(closeSocket = true)
+                            val status = if (sentAny.get()) WidgetDispatchStatus.SENT else WidgetDispatchStatus.OFFLINE
+                            finish(status = status, closeSocket = true)
                         }
                     }
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    finish(closeSocket = false)
+                    val status = if (sentAny.get()) WidgetDispatchStatus.SENT else WidgetDispatchStatus.OFFLINE
+                    finish(status = status, closeSocket = false)
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    finish(closeSocket = false)
+                    val status = if (sentAny.get()) WidgetDispatchStatus.SENT else WidgetDispatchStatus.OFFLINE
+                    finish(status = status, closeSocket = false)
                 }
             })
             wsRef.set(socket)
         } catch (_: Exception) {
-            finish(closeSocket = true)
+            finish(WidgetDispatchStatus.OFFLINE, closeSocket = true)
         }
     }
 

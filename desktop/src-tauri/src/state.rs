@@ -526,6 +526,8 @@ pub struct MixerConfig {
     #[serde(default)]
     pub silent_sink_device_id: Option<String>,
     #[serde(default = "default_true")]
+    pub hide_third_party_audio_devices: bool,
+    #[serde(default = "default_true")]
     pub minimize_to_tray: bool,
     #[serde(default)]
     pub start_minimized: bool,
@@ -691,6 +693,7 @@ impl Default for MixerConfig {
             active_user_preset: None,
             lasso_rules: Vec::new(),
             silent_sink_device_id: None,
+            hide_third_party_audio_devices: true,
             minimize_to_tray: true,
             start_minimized: false,
             latency_profile: LatencyProfile::Balanced,

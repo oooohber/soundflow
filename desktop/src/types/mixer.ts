@@ -253,6 +253,7 @@ export interface MixerConfig {
   active_user_preset?: string | null;
   lasso_rules?: LassoRule[];
   silent_sink_device_id?: string | null;
+  hide_third_party_audio_devices?: boolean;
   minimize_to_tray?: boolean;
   start_minimized?: boolean;
   latency_profile?: LatencyProfile;

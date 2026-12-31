@@ -9,6 +9,10 @@ import {
   StereoMeter,
 } from "../types/mixer";
 import { formatDb } from "../utils/dspMath";
+import {
+  filterSelectableDevices,
+  isThirdPartyAudioDevice,
+} from "../utils/audioDevices";
 import { FaderMeter } from "./FaderMeter";
 
 interface HwOutputStripProps {
@@ -19,6 +23,7 @@ interface HwOutputStripProps {
   density?: ColumnDensity;
   corners?: CornerStyle;
   showFaderTicks?: boolean;
+  hideThirdPartyDevices?: boolean;
   canRemove: boolean;
   onUpdate: (updated: HwOutputConfig) => void;
   onRemove: () => void;
@@ -32,12 +37,23 @@ export const HwOutputStrip: React.FC<HwOutputStripProps> = ({
   density = "compact",
   corners = "rounded",
   showFaderTicks = true,
+  hideThirdPartyDevices = true,
   canRemove,
   onUpdate,
   onRemove,
 }) => {
   const [pairingOpen, setPairingOpen] = useState(false);
   const extraDevices = hw.extra_devices ?? [];
+  const primaryRenderDevices = filterSelectableDevices(
+    renderDevices,
+    hideThirdPartyDevices,
+    [hw.device_id]
+  );
+  const pairRenderDevices = filterSelectableDevices(
+    renderDevices,
+    hideThirdPartyDevices,
+    []
+  );
 
   const handleAddExtraDevice = (devId: string) => {
     const dev = renderDevices.find((d) => d.id === devId);
@@ -124,7 +140,7 @@ export const HwOutputStrip: React.FC<HwOutputStripProps> = ({
           className={`w-full bg-sf-input/85 text-[10px] text-sf-text ${btnRound} px-2 py-1.5 mb-2 focus:outline-none focus:ring-1 focus:ring-sf-accent/50 truncate cursor-pointer`}
         >
           <option value="">Select output...</option>
-          {renderDevices.map((d) => (
+          {primaryRenderDevices.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
             </option>
@@ -171,7 +187,7 @@ export const HwOutputStrip: React.FC<HwOutputStripProps> = ({
             className="w-full bg-sf-accent/15 text-[10px] text-sf-accent rounded-lg px-2 py-1.5 mb-2 focus:outline-none truncate cursor-pointer"
           >
             <option value="">+ Pair 2nd output (wired/wireless)...</option>
-            {renderDevices.map((d) => (
+            {pairRenderDevices.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>
@@ -231,6 +247,7 @@ interface BusStripProps {
   density?: ColumnDensity;
   corners?: CornerStyle;
   showFaderTicks?: boolean;
+  hideThirdPartyDevices?: boolean;
   statsActive?: boolean;
   canRemove: boolean;
   onToggleStats?: () => void;
@@ -238,7 +255,10 @@ interface BusStripProps {
   onRemove: () => void;
 }
 
-function isCompatibleVirtualBus(name: string): boolean {
+function isCompatibleVirtualBus(name: string, hideThirdParty = true): boolean {
+  if (hideThirdParty && isThirdPartyAudioDevice(name)) {
+    return false;
+  }
   return (
     /(vb-audio|cable input|hi-fi cable|cable-[a-d]|voicemeeter|virtual audio cable)/i.test(name) &&
     !/(patchd|16\s*ch)/i.test(name)
@@ -277,6 +297,7 @@ export const BusStrip: React.FC<BusStripProps> = ({
   density = "compact",
   corners = "rounded",
   showFaderTicks = true,
+  hideThirdPartyDevices = true,
   statsActive = false,
   canRemove,
   onToggleStats,
@@ -284,11 +305,22 @@ export const BusStrip: React.FC<BusStripProps> = ({
   onRemove,
 }) => {
   const active = Boolean(bus.device_id);
-  const virtualBusDevs = renderDevices.filter((d) => isCompatibleVirtualBus(d.name));
-  const otherDevs = renderDevices.filter(
-    (d) => !isCompatibleVirtualBus(d.name) && !isIncompatibleBusDevice(d.name),
+  const selectableDevices = filterSelectableDevices(
+    renderDevices,
+    hideThirdPartyDevices,
+    [bus.device_id]
   );
-  const incompatibleDevs = renderDevices.filter((d) => isIncompatibleBusDevice(d.name));
+  const virtualBusDevs = selectableDevices.filter((d) =>
+    isCompatibleVirtualBus(d.name, hideThirdPartyDevices)
+  );
+  const otherDevs = selectableDevices.filter(
+    (d) =>
+      !isCompatibleVirtualBus(d.name, hideThirdPartyDevices) &&
+      !isIncompatibleBusDevice(d.name)
+  );
+  const incompatibleDevs = selectableDevices.filter((d) =>
+    isIncompatibleBusDevice(d.name)
+  );
   const micHint = bus.device_id ? pairedMicLabel(bus.device_name) : null;
   const widthCls =
     density === "compact"

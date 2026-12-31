@@ -1,4 +1,6 @@
-use super::devices::{ensure_com, list_active_audio_apps, list_audio_devices};
+use super::devices::{
+    ensure_com, is_third_party_audio_app_device, list_active_audio_apps, list_audio_devices,
+};
 use super::routing;
 use crate::remote::SharedApp;
 use crate::state::{AudioAppInfo, AudioDeviceInfo, InputSource, MixerConfig};
@@ -39,7 +41,7 @@ pub fn pick_best_silent_sink(cfg: &MixerConfig, devices: &[AudioDeviceInfo]) -> 
         }
     }
 
-    let is_eligible = |d: &&AudioDeviceInfo| {
+    let is_explicit_eligible = |d: &&AudioDeviceInfo| {
         d.kind == "render"
             && !reserved.contains(&d.id.to_lowercase())
             && !is_disallowed_silent_sink(&d.name)
@@ -48,14 +50,19 @@ pub fn pick_best_silent_sink(cfg: &MixerConfig, devices: &[AudioDeviceInfo]) -> 
     if let Some(ref pref) = cfg.silent_sink_device_id {
         if let Some(dev) = devices
             .iter()
-            .filter(is_eligible)
+            .filter(is_explicit_eligible)
             .find(|d| d.id.eq_ignore_ascii_case(pref))
         {
             return Some(dev.id.clone());
         }
     }
 
-    let mut candidates: Vec<&AudioDeviceInfo> = devices.iter().filter(is_eligible).collect();
+    let hide_tp = cfg.hide_third_party_audio_devices;
+    let mut candidates: Vec<&AudioDeviceInfo> = devices
+        .iter()
+        .filter(is_explicit_eligible)
+        .filter(|d| !hide_tp || !is_third_party_audio_app_device(&d.name))
+        .collect();
     candidates.sort_by_key(|d| {
         let l = d.name.to_lowercase();
         let tier = if l.contains("digital") || l.contains("s/pdif") || l.contains("spdif") || l.contains("optical") {
@@ -426,6 +433,71 @@ mod tests {
         assert_eq!(
             pick_best_silent_sink(&cfg, &devices),
             Some("realtek-digital".to_string())
+        );
+    }
+
+    #[test]
+    fn pick_best_silent_sink_respects_hide_third_party_flag() {
+        let mut cfg = MixerConfig::default();
+        cfg.hide_third_party_audio_devices = true;
+        let devices = vec![
+            AudioDeviceInfo {
+                id: "patchd-1".to_string(),
+                name: "Patchd Cable 1".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "sonar-gaming".to_string(),
+                name: "SteelSeries Sonar - Gaming".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "vm-vaio".to_string(),
+                name: "Voicemeeter Input (VB-Audio Voicemeeter VAIO)".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "vb-cable".to_string(),
+                name: "CABLE Input (VB-Audio Virtual Cable)".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+        ];
+
+        // With hide_third_party = true, skips Patchd/Sonar/Voicemeeter and picks VB-CABLE
+        assert_eq!(
+            pick_best_silent_sink(&cfg, &devices),
+            Some("vb-cable".to_string())
+        );
+
+        // If only third-party devices exist when hide_third_party = true, auto-pick returns None
+        let only_tp = vec![
+            devices[0].clone(),
+            devices[1].clone(),
+            devices[2].clone(),
+        ];
+        assert_eq!(pick_best_silent_sink(&cfg, &only_tp), None);
+
+        // Explicit user selection of Voicemeeter is still honored (not patchd/16ch)
+        cfg.silent_sink_device_id = Some("vm-vaio".to_string());
+        assert_eq!(
+            pick_best_silent_sink(&cfg, &only_tp),
+            Some("vm-vaio".to_string())
+        );
+
+        // Explicit Patchd selection is still rejected
+        cfg.silent_sink_device_id = Some("patchd-1".to_string());
+        assert_eq!(pick_best_silent_sink(&cfg, &only_tp), None);
+
+        // With hide_third_party = false, automatic selection allows Voicemeeter
+        cfg.silent_sink_device_id = None;
+        cfg.hide_third_party_audio_devices = false;
+        assert_eq!(
+            pick_best_silent_sink(&cfg, &only_tp),
+            Some("vm-vaio".to_string())
         );
     }
 

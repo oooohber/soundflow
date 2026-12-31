@@ -47,6 +47,7 @@ import {
   UiSettings,
   UpdateCheckResult,
 } from "../types/mixer";
+import { filterSelectableDevices } from "../utils/audioDevices";
 
 interface SettingsModalProps {
   config: MixerConfig;
@@ -54,6 +55,7 @@ interface SettingsModalProps {
   uiSettings: UiSettings;
   onChangeUiSettings: (next: UiSettings) => void;
   onChangeSilentSink: (deviceId: string | null) => void;
+  onChangeHideThirdPartyDevices: (hide: boolean) => void;
   onChangeLatencyProfile: (profile: LatencyProfile) => void;
   onChangeTraySettings: (patch: {
     minimize_to_tray?: boolean;
@@ -128,6 +130,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   uiSettings,
   onChangeUiSettings,
   onChangeSilentSink,
+  onChangeHideThirdPartyDevices,
   onChangeLatencyProfile,
   onChangeTraySettings,
   onChangeHotkeys,
@@ -148,11 +151,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [healthBusy, setHealthBusy] = useState(false);
   const [healthMsg, setHealthMsg] = useState<string | null>(null);
   const [capturingId, setCapturingId] = useState<string | null>(null);
-  const [appVersion, setAppVersion] = useState<string>("0.9.0");
-  const [updateUrl, setUpdateUrl] = useState<string>(() => {
-    const saved = (config.update_server_url ?? "").trim();
-    return saved.toUpperCase() === "SEU_USUARIO/SEU_REPO" ? "" : saved;
-  });
+  const FIXED_UPDATE_REPO = "oooohber/soundflow";
+  const [appVersion, setAppVersion] = useState<string>("0.9.1");
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
@@ -271,15 +271,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleCheckUpdates = async () => {
-    const trimmed = updateUrl.trim();
-    const normalized =
-      trimmed.toUpperCase() === "SEU_USUARIO/SEU_REPO" ? "" : trimmed;
-    const target = normalized || "oooohber/soundflow";
-    onChangeUpdateServerUrl(normalized || null);
+    onChangeUpdateServerUrl(null);
     setUpdateBusy(true);
     setUpdateMsg(null);
     try {
-      const res = await invoke<UpdateCheckResult>("check_for_updates", { url: target });
+      const res = await invoke<UpdateCheckResult>("check_for_updates", {
+        url: FIXED_UPDATE_REPO,
+      });
       setUpdateInfo(res);
       setUpdateMsg(
         res.update_available
@@ -366,6 +364,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const hideThirdParty = config.hide_third_party_audio_devices ?? true;
+
   const silentSinkOptions = useMemo(() => {
     const reserved = new Set<string>();
     for (const hw of config.hw_outputs) {
@@ -377,11 +377,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     for (const b of config.buses) {
       if (b.device_id) reserved.add(b.device_id.toLowerCase());
     }
-    return renderDevices.filter(
+    const base = renderDevices.filter(
       (d) =>
         !reserved.has(d.id.toLowerCase()) && !/(16\s*ch|patchd)/i.test(d.name)
     );
-  }, [config.hw_outputs, config.buses, renderDevices]);
+    return filterSelectableDevices(base, hideThirdParty, [
+      config.silent_sink_device_id,
+    ]);
+  }, [
+    config.hw_outputs,
+    config.buses,
+    config.silent_sink_device_id,
+    renderDevices,
+    hideThirdParty,
+  ]);
 
   const rules = config.lasso_rules ?? [];
 
@@ -980,6 +989,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
+              <div className="bg-sf-glass rounded-xl p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-sf-text font-semibold">
+                    Ocultar dispositivos de outros programas de áudio
+                  </div>
+                  <div className="text-[11px] text-sf-text-muted">
+                    Oculta entradas e saídas de Voicemeeter, Patchd, Sonar, Wave Link, Krisp, etc. nos seletores e no Auto-Patch. Cabos VB-CABLE continuam visíveis.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onChangeHideThirdPartyDevices(!hideThirdParty)}
+                  className={`px-3 py-1 rounded-full text-[10px] font-mono font-bold shrink-0 transition duration-150 ease-sf-out active:scale-[0.95] ${
+                    hideThirdParty
+                      ? "bg-sf-accent text-sf-accent-fg"
+                      : "bg-sf-glass-active text-sf-text-muted hover:text-sf-text"
+                  }`}
+                >
+                  {hideThirdParty ? "ON" : "OFF"}
+                </button>
+              </div>
+
               <div className="bg-sf-glass rounded-xl p-3.5 space-y-2">
                 <div className="text-sf-text font-semibold">
                   Silent Sink padrão (evita som dobrado / eco)
@@ -1275,14 +1306,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     v{appVersion}
                   </span>
                 </div>
-                <div className="flex gap-2">
-                  <input
-                    value={updateUrl}
-                    onChange={(e) => setUpdateUrl(e.target.value)}
-                    onBlur={() => onChangeUpdateServerUrl(updateUrl.trim() || null)}
-                    placeholder="oooohber/soundflow"
-                    className="flex-1 bg-sf-input/85 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-sf-text placeholder:text-sf-text-dim focus:outline-none focus:ring-1 focus:ring-sf-accent/50 transition duration-150 ease-sf-out"
-                  />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex-1 min-w-0 bg-sf-input/85 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono text-sf-text truncate">
+                      {FIXED_UPDATE_REPO}
+                    </span>
+                    <span className="text-[9px] font-mono uppercase tracking-wider text-sf-accent shrink-0">
+                      Fixo
+                    </span>
+                  </div>
                   <button
                     disabled={updateBusy}
                     onClick={handleCheckUpdates}
@@ -1292,7 +1324,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
                 </div>
                 <div className="text-[10px] text-sf-text-dim">
-                  Informe <code className="text-sf-text">usuario/repo</code> do GitHub ou uma URL JSON personalizada (opcional).
+                  Canal oficial fixo · verificado via <code className="text-sf-text">HTTPS + SHA-256</code>.
                 </div>
                 {updateMsg && (
                   <div className="text-[10px] font-mono text-sf-text-muted">

@@ -6,7 +6,9 @@ pub mod remote;
 pub mod state;
 pub mod updater;
 
-use audio::devices::{list_active_audio_apps, list_audio_devices};
+use audio::devices::{
+    is_third_party_audio_app_device, list_active_audio_apps, list_audio_devices,
+};
 use audio::engine::AudioEngine;
 use config_store::{load_config, save_config};
 use media::MediaController;
@@ -338,9 +340,12 @@ fn is_patchd_endpoint(name: &str) -> bool {
     name.to_lowercase().contains("patchd")
 }
 
-fn is_valid_virtual_bus_endpoint(name: &str) -> bool {
+fn is_valid_virtual_bus_endpoint(name: &str, hide_third_party: bool) -> bool {
     let l = name.to_lowercase();
     if l.contains("patchd") || l.contains("16ch") || l.contains("16 ch") {
+        return false;
+    }
+    if hide_third_party && is_third_party_audio_app_device(name) {
         return false;
     }
     l.contains("vb-audio")
@@ -379,11 +384,33 @@ fn bus_endpoint_priority(name: &str) -> u8 {
 pub fn auto_patch_config(cfg: &mut MixerConfig, force_all: bool) {
     let devices = list_audio_devices();
     let apps = list_active_audio_apps();
+    auto_patch_config_with_snapshot(cfg, &devices, &apps, force_all);
+}
+
+pub(crate) fn auto_patch_config_with_snapshot(
+    cfg: &mut MixerConfig,
+    devices: &[AudioDeviceInfo],
+    apps: &[AudioAppInfo],
+    force_all: bool,
+) {
+    let hide_tp = cfg.hide_third_party_audio_devices;
+    let is_allowed_device =
+        |d: &AudioDeviceInfo| !hide_tp || !is_third_party_audio_app_device(&d.name);
     let capture_devs: Vec<_> = devices.iter().filter(|d| d.kind == "capture").cloned().collect();
     let render_devs: Vec<_> = devices.iter().filter(|d| d.kind == "render").cloned().collect();
+    let allowed_caps: Vec<_> = capture_devs
+        .iter()
+        .filter(|d| is_allowed_device(d))
+        .cloned()
+        .collect();
+    let allowed_renders: Vec<_> = render_devs
+        .iter()
+        .filter(|d| is_allowed_device(d))
+        .cloned()
+        .collect();
 
     // 1. HW Outputs: prefer physical hardware endpoints (not virtual cables)
-    let physical_renders: Vec<_> = render_devs
+    let physical_renders: Vec<_> = allowed_renders
         .iter()
         .filter(|d| !is_virtual_endpoint_name(&d.name))
         .cloned()
@@ -445,7 +472,7 @@ pub fn auto_patch_config(cfg: &mut MixerConfig, force_all: bool) {
     }
 
     // Clean stale Patchd references and auto-promote paired active Fuxi-H3/default mic on inputs
-    let physical_caps: Vec<_> = capture_devs
+    let physical_caps: Vec<_> = allowed_caps
         .iter()
         .filter(|d| !is_virtual_endpoint_name(&d.name))
         .cloned()
@@ -534,7 +561,7 @@ pub fn auto_patch_config(cfg: &mut MixerConfig, force_all: bool) {
                 .find(|d| d.name.to_lowercase().contains("fuxi"))
                 .or_else(|| physical_renders.iter().find(|d| d.is_default))
                 .or_else(|| physical_renders.first())
-                .or_else(|| render_devs.iter().find(|d| d.is_default));
+                .or_else(|| allowed_renders.iter().find(|d| d.is_default));
             if let Some(dev) = chosen {
                 hw1.device_id = Some(dev.id.clone());
                 hw1.device_name = dev.name.clone();
@@ -597,7 +624,7 @@ pub fn auto_patch_config(cfg: &mut MixerConfig, force_all: bool) {
         })
         .collect();
 
-    let virtual_renders: Vec<_> = render_devs
+    let virtual_renders: Vec<_> = allowed_renders
         .iter()
         .filter(|d| {
             let l = d.name.to_lowercase();
@@ -608,18 +635,25 @@ pub fn auto_patch_config(cfg: &mut MixerConfig, force_all: bool) {
 
     let mut valid_bus_renders: Vec<_> = render_devs
         .iter()
-        .filter(|d| is_valid_virtual_bus_endpoint(&d.name))
+        .filter(|d| is_valid_virtual_bus_endpoint(&d.name, hide_tp))
         .cloned()
         .collect();
     valid_bus_renders.sort_by_key(|d| bus_endpoint_priority(&d.name));
 
     for bus in &mut cfg.buses {
         if let Some(ref id) = bus.device_id {
-            let missing = !render_devs.iter().any(|d| &d.id == id);
+            let matched_dev = render_devs.iter().find(|d| &d.id == id);
+            let missing = matched_dev.is_none();
             let l = bus.device_name.to_lowercase();
+            let is_hidden_tp = hide_tp
+                && (is_third_party_audio_app_device(&bus.device_name)
+                    || matched_dev
+                        .map(|d| is_third_party_audio_app_device(&d.name))
+                        .unwrap_or(false));
             if is_patchd_endpoint(&bus.device_name)
                 || l.contains("16ch")
                 || l.contains("16 ch")
+                || is_hidden_tp
                 || missing
             {
                 bus.device_id = None;
@@ -699,17 +733,12 @@ pub fn auto_patch_config(cfg: &mut MixerConfig, force_all: bool) {
         }
         let n = ch.name.to_lowercase();
         if n.contains("mic") {
-            let physical_caps: Vec<_> = capture_devs
-                .iter()
-                .filter(|d| !is_virtual_endpoint_name(&d.name))
-                .cloned()
-                .collect();
             let chosen = physical_caps
                 .iter()
                 .find(|d| d.name.to_lowercase().contains("fuxi"))
                 .or_else(|| physical_caps.iter().find(|d| d.is_default))
                 .or_else(|| physical_caps.first())
-                .or_else(|| capture_devs.first());
+                .or_else(|| allowed_caps.first());
             if let Some(dev) = chosen {
                 ch.source = state::InputSource::HardwareMic {
                     device_id: dev.id.clone(),
@@ -1861,32 +1890,49 @@ mod tests {
     #[test]
     fn bus_endpoint_filtering_and_priority() {
         assert!(is_valid_virtual_bus_endpoint(
-            "CABLE Input (VB-Audio Virtual Cable)"
+            "CABLE Input (VB-Audio Virtual Cable)",
+            true
         ));
         assert!(is_valid_virtual_bus_endpoint(
-            "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)"
+            "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)",
+            true
+        ));
+        assert!(!is_valid_virtual_bus_endpoint(
+            "Line 1 (Virtual Audio Cable)",
+            true
+        ));
+        assert!(!is_valid_virtual_bus_endpoint(
+            "Voicemeeter Input (VB-Audio Voicemeeter VAIO)",
+            true
         ));
         assert!(is_valid_virtual_bus_endpoint(
-            "Line 1 (Virtual Audio Cable)"
+            "Line 1 (Virtual Audio Cable)",
+            false
         ));
         assert!(is_valid_virtual_bus_endpoint(
-            "Voicemeeter Input (VB-Audio Voicemeeter VAIO)"
+            "Voicemeeter Input (VB-Audio Voicemeeter VAIO)",
+            false
         ));
 
         assert!(!is_valid_virtual_bus_endpoint(
-            "Patchd Cable 1 (Patchd Cable 1)"
+            "Patchd Cable 1 (Patchd Cable 1)",
+            false
         ));
         assert!(!is_valid_virtual_bus_endpoint(
-            "Patchd Desktop (Patchd Desktop)"
+            "Patchd Desktop (Patchd Desktop)",
+            true
         ));
         assert!(!is_valid_virtual_bus_endpoint(
-            "CABLE In 16ch (VB-Audio Virtual Cable)"
+            "CABLE In 16ch (VB-Audio Virtual Cable)",
+            false
         ));
         assert!(!is_valid_virtual_bus_endpoint(
-            "LG FULL HD (NVIDIA High Definition Audio)"
+            "LG FULL HD (NVIDIA High Definition Audio)",
+            false
         ));
         assert!(!is_valid_virtual_bus_endpoint(
-            "Fones de ouvido (Fuxi-H3)"
+            "Fones de ouvido (Fuxi-H3)",
+            false
         ));
 
         assert_eq!(
@@ -1905,6 +1951,176 @@ mod tests {
             bus_endpoint_priority("Voicemeeter Input (VB-Audio Voicemeeter VAIO)"),
             3
         );
+    }
+
+    #[test]
+    fn auto_patch_skips_third_party_devices_when_hidden() {
+        use crate::state::{AudioDeviceInfo, InputSource, MixerConfig};
+
+        let devices = vec![
+            AudioDeviceInfo {
+                id: "cap-krisp".to_string(),
+                name: "Krisp Microphone".to_string(),
+                kind: "capture".to_string(),
+                is_default: true,
+            },
+            AudioDeviceInfo {
+                id: "cap-broadcast".to_string(),
+                name: "Microphone (NVIDIA Broadcast)".to_string(),
+                kind: "capture".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "cap-real".to_string(),
+                name: "Microfone (HyperX QuadCast)".to_string(),
+                kind: "capture".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "ren-sonar".to_string(),
+                name: "SteelSeries Sonar - Gaming".to_string(),
+                kind: "render".to_string(),
+                is_default: true,
+            },
+            AudioDeviceInfo {
+                id: "ren-fuxi".to_string(),
+                name: "Fones de ouvido (Fuxi-H3)".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "ren-vm".to_string(),
+                name: "Voicemeeter Input (VB-Audio Voicemeeter VAIO)".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "ren-vac".to_string(),
+                name: "Line 1 (Virtual Audio Cable)".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "ren-vbcable".to_string(),
+                name: "CABLE Input (VB-Audio Virtual Cable)".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "ren-hifi".to_string(),
+                name: "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+            AudioDeviceInfo {
+                id: "ren-patchd".to_string(),
+                name: "Patchd Bus 5".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+        ];
+
+        // Case 1: hide_third_party_audio_devices = true
+        let mut cfg = MixerConfig::default();
+        cfg.hide_third_party_audio_devices = true;
+        // Seed bus-1 with Voicemeeter to verify it gets cleared & replaced with VB-CABLE
+        cfg.buses[0].device_id = Some("ren-vm".to_string());
+        cfg.buses[0].device_name = "Voicemeeter Input (VB-Audio Voicemeeter VAIO)".to_string();
+        super::ensure_sfx_channel_in_config(&mut cfg);
+
+        super::auto_patch_config_with_snapshot(&mut cfg, &devices, &[], true);
+
+        // HW1 selects real hardware, never Sonar/Patchd/Voicemeeter
+        assert_eq!(cfg.hw_outputs[0].device_id.as_deref(), Some("ren-fuxi"));
+        // HW2 must NOT pick Sonar/Voicemeeter/VAC/Patchd
+        assert_ne!(cfg.hw_outputs[1].device_id.as_deref(), Some("ren-sonar"));
+        assert_ne!(cfg.hw_outputs[1].device_id.as_deref(), Some("ren-vm"));
+        assert_ne!(cfg.hw_outputs[1].device_id.as_deref(), Some("ren-patchd"));
+
+        // Buses pick VB-CABLE and Hi-Fi Cable, never Voicemeeter/VAC/Patchd
+        assert_eq!(cfg.buses[0].device_id.as_deref(), Some("ren-vbcable"));
+        assert_eq!(cfg.buses[1].device_id.as_deref(), Some("ren-hifi"));
+        assert_eq!(cfg.buses[2].device_id, None);
+
+        // MIC picks real mic, never Krisp or NVIDIA Broadcast
+        let mic = cfg.inputs.iter().find(|c| c.name == "MIC").unwrap();
+        assert_eq!(
+            mic.source,
+            InputSource::HardwareMic {
+                device_id: "cap-real".to_string(),
+                device_name: "Microfone (HyperX QuadCast)".to_string(),
+            }
+        );
+
+        // No input loopback points to third-party device
+        for ch in &cfg.inputs {
+            if let InputSource::SystemLoopback { ref device_id, .. } = ch.source {
+                assert_ne!(device_id, "ren-vm");
+                assert_ne!(device_id, "ren-vac");
+                assert_ne!(device_id, "ren-sonar");
+                assert_ne!(device_id, "ren-patchd");
+            }
+        }
+
+        // Soundboard preserved
+        let sfx = cfg.inputs.iter().find(|c| c.name == "SFX").unwrap();
+        assert_eq!(sfx.source, InputSource::Soundboard);
+
+        // Also test force_all = false clears an existing third-party bus
+        let mut cfg_keep = MixerConfig::default();
+        cfg_keep.hide_third_party_audio_devices = true;
+        cfg_keep.buses[0].device_id = Some("ren-vm".to_string());
+        cfg_keep.buses[0].device_name = "Voicemeeter Input (VB-Audio Voicemeeter VAIO)".to_string();
+        super::auto_patch_config_with_snapshot(&mut cfg_keep, &devices, &[], false);
+        assert_eq!(cfg_keep.buses[0].device_id.as_deref(), Some("ren-vbcable"));
+
+        // Case 2: hide_third_party_audio_devices = false allows Voicemeeter/VAC on bus-3
+        let mut cfg_show = MixerConfig::default();
+        cfg_show.hide_third_party_audio_devices = false;
+        super::auto_patch_config_with_snapshot(&mut cfg_show, &devices, &[], true);
+        assert_eq!(cfg_show.buses[0].device_id.as_deref(), Some("ren-vbcable"));
+        assert_eq!(cfg_show.buses[1].device_id.as_deref(), Some("ren-hifi"));
+        assert_eq!(cfg_show.buses[2].device_id.as_deref(), Some("ren-vac"));
+
+        // And Patchd is still never selected when hide_third_party = false
+        for bus in &cfg_show.buses {
+            assert_ne!(bus.device_id.as_deref(), Some("ren-patchd"));
+        }
+    }
+
+    #[test]
+    fn auto_patch_fallback_does_not_pick_third_party_when_no_physical_device() {
+        use crate::state::{AudioDeviceInfo, InputSource, MixerConfig};
+
+        let only_tp_devices = vec![
+            AudioDeviceInfo {
+                id: "cap-krisp".to_string(),
+                name: "Krisp Microphone".to_string(),
+                kind: "capture".to_string(),
+                is_default: true,
+            },
+            AudioDeviceInfo {
+                id: "ren-sonar".to_string(),
+                name: "SteelSeries Sonar - Gaming".to_string(),
+                kind: "render".to_string(),
+                is_default: true,
+            },
+            AudioDeviceInfo {
+                id: "ren-vm".to_string(),
+                name: "Voicemeeter Input (VB-Audio Voicemeeter VAIO)".to_string(),
+                kind: "render".to_string(),
+                is_default: false,
+            },
+        ];
+
+        let mut cfg = MixerConfig::default();
+        cfg.hide_third_party_audio_devices = true;
+        super::auto_patch_config_with_snapshot(&mut cfg, &only_tp_devices, &[], true);
+
+        assert_eq!(cfg.hw_outputs[0].device_id, None);
+        assert_eq!(cfg.buses[0].device_id, None);
+        let mic = cfg.inputs.iter().find(|c| c.name == "MIC").unwrap();
+        assert_eq!(mic.source, InputSource::None);
     }
 
     #[cfg(windows)]

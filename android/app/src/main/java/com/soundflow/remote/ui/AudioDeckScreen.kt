@@ -1,6 +1,7 @@
 package com.soundflow.remote.ui
 
 import android.content.res.Configuration
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -41,7 +42,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
@@ -59,9 +60,11 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,8 +73,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,7 +92,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -128,8 +128,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val QuickDeltaSteps = listOf(-6f, -3f, -1f, 1f, 3f, 6f)
-private val TabularStyle = TextStyle(fontFeatureSettings = "tnum")
-private const val MaxWidgetPinnedButtons = 4
+internal val TabularStyle = TextStyle(fontFeatureSettings = "tnum")
+internal const val MaxWidgetPinnedButtons = 8
 
 private val InputLinkedActions = setOf(
     "TOGGLE_INPUT_MUTE",
@@ -142,7 +142,7 @@ private val InputLinkedActions = setOf(
     "APPLY_PERSONA",
 )
 
-private fun deckColorOptions(): List<Pair<String, Color>> = listOf(
+internal fun deckColorOptions(): List<Pair<String, Color>> = listOf(
     "mint" to StudioColors.Mint,
     "cyan" to StudioColors.Cyan,
     "purple" to StudioColors.Purple,
@@ -151,7 +151,7 @@ private fun deckColorOptions(): List<Pair<String, Color>> = listOf(
     "blue" to Color(0xFF3B82F6),
 )
 
-private val DeckIconOptions: List<Pair<String, ImageVector>> = listOf(
+internal val DeckIconOptions: List<Pair<String, ImageVector>> = listOf(
     "mic" to Icons.Default.Mic,
     "volume" to Icons.AutoMirrored.Filled.VolumeUp,
     "headphones" to Icons.Default.Headphones,
@@ -165,55 +165,24 @@ private val DeckIconOptions: List<Pair<String, ImageVector>> = listOf(
     "bolt" to Icons.Default.Bolt,
 )
 
-private val DeckActionOptions: List<Pair<String, String>> = listOf(
-    "TOGGLE_INPUT_MUTE" to "Mutar Canal",
-    "TOGGLE_INPUT_SOLO" to "Solo Canal",
-    "TOGGLE_INPUT_FX" to "Ligar/Desligar FX",
-    "SET_INPUT_VOLUME" to "Volume Fixo (dB)",
-    "ADJUST_INPUT_VOLUME" to "Volume Relativo Canal (±dB)",
-    "ADJUST_OUTPUT_VOLUME" to "Volume Relativo Saída (±dB)",
-    "TOGGLE_ROUTE" to "Roteamento (Saída/Bus)",
-    "TOGGLE_OUTPUT_MUTE" to "Mutar Saída/Bus",
-    "TOGGLE_DSP_NODE" to "Efeito DSP (Bypass)",
-    "APPLY_PERSONA" to "Aplicar Preset/Persona",
-    "PLAY_SFX" to "Tocar Áudio SFX",
-    "STOP_ALL_SFX" to "Parar Todos SFX",
-    "MEDIA" to "Controle de Mídia",
-    "MACRO" to "Macro (Várias Ações)",
-)
-
-private val MacroStepActionOptions: List<Pair<String, String>> = listOf(
-    "SET_INPUT_MUTE" to "Mute (ON/OFF)",
-    "SET_INPUT_FX" to "FX (ON/OFF)",
-    "SET_INPUT_VOLUME" to "Vol. Fixo",
-    "ADJUST_INPUT_VOLUME" to "Vol. ±dB",
-    "TOGGLE_INPUT_MUTE" to "Alt. Mute",
-    "TOGGLE_ROUTE" to "Alt. Rota",
-    "TOGGLE_OUTPUT_MUTE" to "Alt. Saída",
-    "APPLY_PERSONA" to "Persona",
-    "PLAY_SFX" to "Tocar SFX",
-    "STOP_ALL_SFX" to "Parar SFX",
-    "MEDIA" to "Mídia",
-)
-
-private fun deckColor(key: String): Color =
+internal fun deckColor(key: String): Color =
     deckColorOptions().firstOrNull { it.first == key }?.second ?: StudioColors.Mint
 
-private fun deckIcon(key: String): ImageVector =
+internal fun deckIcon(key: String): ImageVector =
     DeckIconOptions.firstOrNull { it.first == key }?.second ?: Icons.Default.Bolt
 
-private fun formatAbsDb(db: Float): String =
+internal fun formatAbsDb(db: Float): String =
     if (db <= -59.5f) "-∞ dB" else "${db.roundToInt()} dB"
 
 private fun formatShortDb(db: Float): String =
     if (db <= -59.5f) "-∞" else "${db.roundToInt()}"
 
-private fun formatDeltaDb(db: Float): String {
+internal fun formatDeltaDb(db: Float): String {
     val r = db.roundToInt()
     return if (r > 0) "+$r dB" else "$r dB"
 }
 
-private fun formatSfxDuration(durationMs: Long): String {
+internal fun formatSfxDuration(durationMs: Long): String {
     if (durationMs <= 0L) return "0:00.0"
     val totalTenths = durationMs / 100L
     val tenths = totalTenths % 10L
@@ -223,7 +192,7 @@ private fun formatSfxDuration(durationMs: Long): String {
     return "%d:%02d.%d".format(Locale.US, minutes, seconds, tenths)
 }
 
-private fun describeMacroStep(step: DeckMacroStep, config: MixerConfig): String {
+internal fun describeMacroStep(step: DeckMacroStep, config: MixerConfig): String {
     val chName = config.inputs.firstOrNull { it.id == step.targetId }?.name ?: "Canal"
     val outName = if (step.targetKind == "bus") {
         config.buses.firstOrNull { it.id == step.targetId }?.name ?: "Bus"
@@ -797,6 +766,7 @@ fun AudioDeckScreen(
     val activePageIndex = pagerState.currentPage.coerceIn(0, (totalPageCount - 1).coerceAtLeast(0))
     val isOnSfxPage = hasSfxPage && activePageIndex == sfxPageIndex
     val activePage = if (isOnSfxPage) pages.firstOrNull() else pages.getOrNull(activePageIndex)
+    val totalPinnedCount = pages.sumOf { p -> p.buttons.count { it.pinnedToWidget } }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -866,29 +836,36 @@ fun AudioDeckScreen(
                             pageId = targetPageId,
                             btn = DeckButton(
                                 id = UUID.randomUUID().toString(),
-                                label = "Novo Atalho",
-                                colorKey = "mint",
-                                iconKey = "bolt",
+                                label = "",
+                                colorKey = "danger",
+                                iconKey = "mic",
                                 actionType = "TOGGLE_INPUT_MUTE",
                                 targetId = config.inputs.firstOrNull()?.id ?: "",
                             ),
                             isNew = true,
                         )
                     },
-                    pressScale = 0.92f,
+                    pressScale = 0.94f,
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(StudioColors.Mint),
-                        contentAlignment = Alignment.Center,
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(StudioColors.Mint)
+                            .padding(start = 10.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = "Adicionar pad",
                             tint = StudioColors.AccentFg,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "Pad",
+                            color = StudioColors.AccentFg,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -1015,9 +992,11 @@ fun AudioDeckScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = if (isOnSfxPage) "Página SFX sincronizada do PC" else "Arraste para reordenar · Toque para editar",
+                            text = if (isOnSfxPage) "Página SFX sincronizada do PC"
+                            else "Widget $totalPinnedCount/$MaxWidgetPinnedButtons · Arraste para mover",
                             color = StudioColors.Muted,
                             fontSize = 11.sp,
+                            style = TabularStyle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -1271,18 +1250,18 @@ fun AudioDeckScreen(
                                     if (pages.size == 1) {
                                         updatePageButtons(page.id) { buildDefaultDeck(config) }
                                     } else {
-                                        openEditor(
-                                            pageId = page.id,
-                                            btn = DeckButton(
-                                                id = UUID.randomUUID().toString(),
-                                                label = "Novo Atalho",
-                                                colorKey = "mint",
-                                                iconKey = "bolt",
-                                                actionType = "TOGGLE_INPUT_MUTE",
-                                                targetId = config.inputs.firstOrNull()?.id ?: "",
-                                            ),
-                                            isNew = true,
-                                        )
+                                    openEditor(
+                                        pageId = page.id,
+                                        btn = DeckButton(
+                                            id = UUID.randomUUID().toString(),
+                                            label = "",
+                                            colorKey = "danger",
+                                            iconKey = "mic",
+                                            actionType = "TOGGLE_INPUT_MUTE",
+                                            targetId = config.inputs.firstOrNull()?.id ?: "",
+                                        ),
+                                        isNew = true,
+                                    )
                                     }
                                 },
                                 pressScale = 0.95f,
@@ -1487,20 +1466,53 @@ fun AudioDeckScreen(
                                 .padding(if (effectiveCols >= 5) 8.dp else 10.dp),
                         ) {
                             if (editMode) {
-                                if (btn.pinnedToWidget) {
-                                    StudioStatusDot(
-                                        color = StudioColors.Mint,
-                                        glowing = false,
-                                        size = 6.dp,
-                                        modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(4.dp),
+                                // 1-tap Widget pin/star toggle
+                                val isPinned = btn.pinnedToWidget
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isPinned) StudioColors.Mint.copy(alpha = 0.22f)
+                                            else Color.White.copy(alpha = 0.08f),
+                                        )
+                                        .clickable {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            val latestTotal = currentPages.sumOf { p ->
+                                                p.buttons.count { it.pinnedToWidget }
+                                            }
+                                            if (!isPinned && latestTotal >= MaxWidgetPinnedButtons) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Limite de $MaxWidgetPinnedButtons pads no widget atingido.",
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            } else {
+                                                updatePageButtons(page.id) { list ->
+                                                    list.map { item ->
+                                                        if (item.id == btn.id) {
+                                                            item.copy(pinnedToWidget = !item.pinnedToWidget)
+                                                        } else {
+                                                            item
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPinned) Icons.Default.Star else Icons.Outlined.StarBorder,
+                                        contentDescription = if (isPinned) "Remover do widget" else "Fixar no widget",
+                                        tint = if (isPinned) StudioColors.Mint else StudioColors.Muted,
+                                        modifier = Modifier.size(14.dp),
                                     )
                                 }
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .size(22.dp)
+                                        .size(24.dp)
                                         .clip(CircleShape)
                                         .background(StudioColors.Danger.copy(alpha = 0.22f))
                                         .clickable {
@@ -1516,6 +1528,16 @@ fun AudioDeckScreen(
                                         modifier = Modifier.size(13.dp),
                                     )
                                 }
+                                // Subtle drag grip handle
+                                Icon(
+                                    imageVector = Icons.Default.DragIndicator,
+                                    contentDescription = "Arrastar para reordenar",
+                                    tint = StudioColors.Dim.copy(alpha = 0.78f),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .size(16.dp)
+                                        .graphicsLayer { rotationZ = 90f },
+                                )
                             } else if (visual.active) {
                                 StudioStatusDot(
                                     color = accent,
@@ -1639,7 +1661,7 @@ fun AudioDeckScreen(
                 btn.pinnedToWidget && !(!isNewButton && btn.id == current.id && p.id == targetPageId)
             }
         }
-        DeckButtonEditorDialog(
+        DeckEditorSheet(
             initial = current,
             isNew = isNewButton,
             config = config,
@@ -1731,7 +1753,7 @@ private fun RenameDeckPageDialog(
 }
 
 @Composable
-private fun DeckSoftChip(
+internal fun DeckSoftChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -1765,1106 +1787,7 @@ private fun DeckSoftChip(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeckButtonEditorDialog(
-    initial: DeckButton,
-    isNew: Boolean,
-    config: MixerConfig,
-    totalPinnedElsewhere: Int,
-    onDismiss: () -> Unit,
-    onDelete: () -> Unit,
-    onSave: (DeckButton) -> Unit,
-) {
-    var label by remember(initial.id) { mutableStateOf(initial.label) }
-    var colorKey by remember(initial.id) { mutableStateOf(initial.colorKey) }
-    var iconKey by remember(initial.id) { mutableStateOf(initial.iconKey) }
-    var actionType by remember(initial.id) { mutableStateOf(initial.actionType) }
-    var targetId by remember(initial.id) { mutableStateOf(initial.targetId) }
-    var targetKind by remember(initial.id) { mutableStateOf(initial.targetKind) }
-    var secondaryId by remember(initial.id) { mutableStateOf(initial.secondaryId) }
-    var valueDb by remember(initial.id) { mutableFloatStateOf(initial.valueDb) }
-    var macroSteps by remember(initial.id) { mutableStateOf(initial.macroSteps) }
-    var pinnedToWidget by remember(initial.id) { mutableStateOf(initial.pinnedToWidget) }
-
-    val currentPinnedTotal = totalPinnedElsewhere + if (pinnedToWidget) 1 else 0
-    val canEnablePin = pinnedToWidget || totalPinnedElsewhere < MaxWidgetPinnedButtons
-
-    // Inline macro step builder state
-    var addingStep by remember(initial.id) { mutableStateOf(initial.macroSteps.isEmpty()) }
-    var stepAction by remember(initial.id) { mutableStateOf("SET_INPUT_MUTE") }
-    var stepTargetId by remember(initial.id) { mutableStateOf(config.inputs.firstOrNull()?.id ?: "") }
-    var stepTargetKind by remember(initial.id) { mutableStateOf("hw") }
-    var stepSecondaryId by remember(initial.id) { mutableStateOf(config.hwOutputs.firstOrNull()?.id ?: "") }
-    var stepValueDb by remember(initial.id) { mutableFloatStateOf(1f) }
-
-    val selectedInput = config.inputs.firstOrNull { it.id == targetId } ?: config.inputs.firstOrNull()
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(22.dp),
-        containerColor = StudioColors.Panel,
-        tonalElevation = 0.dp,
-        title = {
-            Text(
-                if (isNew) "Novo Pad" else "Editar Pad",
-                color = StudioColors.Text,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text("Nome do pad") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = StudioColors.Cyan.copy(alpha = 0.65f),
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedContainerColor = Color.White.copy(alpha = 0.06f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
-                        focusedTextColor = StudioColors.Text,
-                        unfocusedTextColor = StudioColors.Text,
-                        focusedLabelColor = StudioColors.Cyan,
-                        unfocusedLabelColor = StudioColors.Muted,
-                        cursorColor = StudioColors.Cyan,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Text(
-                    "Ação",
-                    color = StudioColors.Muted,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    DeckActionOptions.forEach { (key, title) ->
-                        DeckSoftChip(
-                            label = title,
-                            selected = actionType == key,
-                            accent = StudioColors.Cyan,
-                            onClick = {
-                                actionType = key
-                                when (key) {
-                                    "TOGGLE_INPUT_MUTE", "TOGGLE_INPUT_SOLO", "TOGGLE_INPUT_FX", "SET_INPUT_VOLUME" -> {
-                                        if (config.inputs.none { it.id == targetId }) {
-                                            targetId = config.inputs.firstOrNull()?.id ?: ""
-                                        }
-                                    }
-                                    "ADJUST_INPUT_VOLUME" -> {
-                                        if (config.inputs.none { it.id == targetId }) {
-                                            targetId = config.inputs.firstOrNull()?.id ?: ""
-                                        }
-                                        if (abs(valueDb) < 0.1f) valueDb = 3f
-                                    }
-                                    "ADJUST_OUTPUT_VOLUME" -> {
-                                        if (targetKind != "hw" && targetKind != "bus") targetKind = "hw"
-                                        val listIds = if (targetKind == "bus") {
-                                            config.buses.map { it.id }
-                                        } else {
-                                            config.hwOutputs.map { it.id }
-                                        }
-                                        if (targetId !in listIds) {
-                                            targetId = listIds.firstOrNull() ?: ""
-                                        }
-                                        if (abs(valueDb) < 0.1f) valueDb = 3f
-                                    }
-                                    "TOGGLE_ROUTE" -> {
-                                        if (config.inputs.none { it.id == targetId }) {
-                                            targetId = config.inputs.firstOrNull()?.id ?: ""
-                                        }
-                                        if (targetKind != "hw" && targetKind != "bus") targetKind = "hw"
-                                        val listIds = if (targetKind == "bus") {
-                                            config.buses.map { it.id }
-                                        } else {
-                                            config.hwOutputs.map { it.id }
-                                        }
-                                        if (secondaryId !in listIds) {
-                                            secondaryId = listIds.firstOrNull() ?: ""
-                                        }
-                                    }
-                                    "TOGGLE_OUTPUT_MUTE" -> {
-                                        if (targetKind != "hw" && targetKind != "bus") targetKind = "hw"
-                                        val listIds = if (targetKind == "bus") {
-                                            config.buses.map { it.id }
-                                        } else {
-                                            config.hwOutputs.map { it.id }
-                                        }
-                                        if (targetId !in listIds) {
-                                            targetId = listIds.firstOrNull() ?: ""
-                                        }
-                                    }
-                                    "TOGGLE_DSP_NODE" -> {
-                                        val ch = config.inputs.firstOrNull { it.id == targetId }
-                                            ?: config.inputs.firstOrNull()
-                                        targetId = ch?.id ?: ""
-                                        secondaryId = ch?.dspChain?.firstOrNull()?.id ?: ""
-                                    }
-                                    "APPLY_PERSONA" -> {
-                                        if (config.inputs.none { it.id == targetId }) {
-                                            targetId = config.inputs.firstOrNull()?.id ?: ""
-                                        }
-                                        if (config.personas.none { it.id == secondaryId }) {
-                                            secondaryId = config.personas.firstOrNull()?.id ?: ""
-                                        }
-                                    }
-                                    "PLAY_SFX" -> {
-                                        if (config.sfxClips.none { it.id == targetId }) {
-                                            val firstClip = config.sfxClips.firstOrNull()
-                                            if (firstClip != null) {
-                                                targetId = firstClip.id
-                                                if (label.isBlank() || label == "Novo Atalho") {
-                                                    label = firstClip.name
-                                                }
-                                                colorKey = firstClip.colorKey ?: "amber"
-                                            } else {
-                                                targetId = ""
-                                            }
-                                        }
-                                        if (iconKey == "bolt") iconKey = "soundboard"
-                                    }
-                                    "STOP_ALL_SFX" -> {
-                                        if (label.isBlank() || label == "Novo Atalho") {
-                                            label = "Parar SFX"
-                                        }
-                                        colorKey = "danger"
-                                    }
-                                    "MEDIA" -> {
-                                        if (secondaryId !in listOf("play_pause", "next", "previous")) {
-                                            secondaryId = "play_pause"
-                                        }
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-
-                // Dynamic target selectors
-                when (actionType) {
-                    "TOGGLE_INPUT_MUTE", "TOGGLE_INPUT_SOLO", "TOGGLE_INPUT_FX", "SET_INPUT_VOLUME", "ADJUST_INPUT_VOLUME" -> {
-                        Text("Canal", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            config.inputs.forEach { ch ->
-                                DeckSoftChip(
-                                    label = ch.name,
-                                    selected = targetId == ch.id,
-                                    onClick = { targetId = ch.id },
-                                )
-                            }
-                        }
-                        if (actionType == "SET_INPUT_VOLUME") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text("Volume alvo", color = StudioColors.Muted, fontSize = 11.5.sp)
-                                Text(
-                                    formatAbsDb(valueDb),
-                                    color = StudioColors.Mint,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = TabularStyle,
-                                )
-                            }
-                            Slider(
-                                value = valueDb,
-                                onValueChange = { valueDb = it },
-                                valueRange = -60f..12f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = StudioColors.Mint,
-                                    activeTrackColor = StudioColors.Mint,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.08f),
-                                ),
-                            )
-                        } else if (actionType == "ADJUST_INPUT_VOLUME") {
-                            RelativeDbSelector(valueDb = valueDb, onValueChange = { valueDb = it })
-                        }
-                    }
-
-                    "ADJUST_OUTPUT_VOLUME" -> {
-                        Text("Tipo de saída", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            DeckSoftChip(
-                                label = "Saída HW",
-                                selected = targetKind == "hw",
-                                onClick = {
-                                    targetKind = "hw"
-                                    targetId = config.hwOutputs.firstOrNull()?.id ?: ""
-                                },
-                            )
-                            DeckSoftChip(
-                                label = "Bus Virtual",
-                                selected = targetKind == "bus",
-                                accent = StudioColors.Cyan,
-                                onClick = {
-                                    targetKind = "bus"
-                                    targetId = config.buses.firstOrNull()?.id ?: ""
-                                },
-                            )
-                        }
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (targetKind == "bus") {
-                                config.buses.forEach { bus ->
-                                    DeckSoftChip(
-                                        label = bus.name,
-                                        selected = targetId == bus.id,
-                                        accent = StudioColors.Cyan,
-                                        onClick = { targetId = bus.id },
-                                    )
-                                }
-                            } else {
-                                config.hwOutputs.forEach { hw ->
-                                    DeckSoftChip(
-                                        label = hw.name,
-                                        selected = targetId == hw.id,
-                                        onClick = { targetId = hw.id },
-                                    )
-                                }
-                            }
-                        }
-                        RelativeDbSelector(valueDb = valueDb, onValueChange = { valueDb = it })
-                    }
-
-                    "TOGGLE_ROUTE" -> {
-                        Text("Canal", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            config.inputs.forEach { ch ->
-                                DeckSoftChip(
-                                    label = ch.name,
-                                    selected = targetId == ch.id,
-                                    onClick = { targetId = ch.id },
-                                )
-                            }
-                        }
-                        Text("Destino", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            DeckSoftChip(
-                                label = "Saída HW",
-                                selected = targetKind == "hw",
-                                onClick = {
-                                    targetKind = "hw"
-                                    secondaryId = config.hwOutputs.firstOrNull()?.id ?: ""
-                                },
-                            )
-                            DeckSoftChip(
-                                label = "Bus Virtual",
-                                selected = targetKind == "bus",
-                                accent = StudioColors.Cyan,
-                                onClick = {
-                                    targetKind = "bus"
-                                    secondaryId = config.buses.firstOrNull()?.id ?: ""
-                                },
-                            )
-                        }
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (targetKind == "bus") {
-                                config.buses.forEach { bus ->
-                                    DeckSoftChip(
-                                        label = bus.name,
-                                        selected = secondaryId == bus.id,
-                                        accent = StudioColors.Cyan,
-                                        onClick = { secondaryId = bus.id },
-                                    )
-                                }
-                            } else {
-                                config.hwOutputs.forEach { hw ->
-                                    DeckSoftChip(
-                                        label = hw.name,
-                                        selected = secondaryId == hw.id,
-                                        onClick = { secondaryId = hw.id },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    "TOGGLE_OUTPUT_MUTE" -> {
-                        Text("Tipo de saída", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            DeckSoftChip(
-                                label = "Saída HW",
-                                selected = targetKind == "hw",
-                                onClick = {
-                                    targetKind = "hw"
-                                    targetId = config.hwOutputs.firstOrNull()?.id ?: ""
-                                },
-                            )
-                            DeckSoftChip(
-                                label = "Bus Virtual",
-                                selected = targetKind == "bus",
-                                accent = StudioColors.Cyan,
-                                onClick = {
-                                    targetKind = "bus"
-                                    targetId = config.buses.firstOrNull()?.id ?: ""
-                                },
-                            )
-                        }
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (targetKind == "bus") {
-                                config.buses.forEach { bus ->
-                                    DeckSoftChip(
-                                        label = bus.name,
-                                        selected = targetId == bus.id,
-                                        accent = StudioColors.Cyan,
-                                        onClick = { targetId = bus.id },
-                                    )
-                                }
-                            } else {
-                                config.hwOutputs.forEach { hw ->
-                                    DeckSoftChip(
-                                        label = hw.name,
-                                        selected = targetId == hw.id,
-                                        onClick = { targetId = hw.id },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    "TOGGLE_DSP_NODE" -> {
-                        Text("Canal", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            config.inputs.forEach { ch ->
-                                DeckSoftChip(
-                                    label = ch.name,
-                                    selected = targetId == ch.id,
-                                    onClick = {
-                                        targetId = ch.id
-                                        secondaryId = ch.dspChain.firstOrNull()?.id ?: ""
-                                    },
-                                )
-                            }
-                        }
-                        val nodes = selectedInput?.dspChain.orEmpty()
-                        Text("Efeito DSP", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        if (nodes.isEmpty()) {
-                            Text("Este canal não possui efeitos no FX Rack.", color = StudioColors.Muted, fontSize = 11.sp)
-                        } else {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                nodes.forEach { node ->
-                                    DeckSoftChip(
-                                        label = node.kind.replaceFirstChar { it.uppercase() },
-                                        selected = secondaryId == node.id,
-                                        accent = StudioColors.Purple,
-                                        onClick = { secondaryId = node.id },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    "APPLY_PERSONA" -> {
-                        Text("Canal", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            config.inputs.forEach { ch ->
-                                DeckSoftChip(
-                                    label = ch.name,
-                                    selected = targetId == ch.id,
-                                    onClick = { targetId = ch.id },
-                                )
-                            }
-                        }
-                        Text("Preset / Persona", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        if (config.personas.isEmpty()) {
-                            Text("Nenhum preset disponível no PC.", color = StudioColors.Muted, fontSize = 11.sp)
-                        } else {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                config.personas.forEach { p ->
-                                    DeckSoftChip(
-                                        label = p.name,
-                                        selected = secondaryId == p.id,
-                                        accent = StudioColors.Purple,
-                                        onClick = { secondaryId = p.id },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    "PLAY_SFX" -> {
-                        SfxClipPicker(
-                            sfxClips = config.sfxClips,
-                            selectedClipId = targetId,
-                            onSelect = { clip ->
-                                targetId = clip.id
-                                if (label.isBlank() || label == "Novo Atalho") {
-                                    label = clip.name
-                                }
-                                colorKey = clip.colorKey ?: "amber"
-                                if (iconKey == "bolt") iconKey = "soundboard"
-                            },
-                            onManualIdChange = { targetId = it },
-                        )
-                    }
-
-                    "STOP_ALL_SFX" -> {
-                        Text(
-                            "Interrompe imediatamente todos os áudios SFX em reprodução no PC.",
-                            color = StudioColors.Muted,
-                            fontSize = 11.5.sp,
-                        )
-                    }
-
-                    "MEDIA" -> {
-                        Text("Comando de mídia", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(
-                                "play_pause" to "Play/Pause",
-                                "next" to "Próxima",
-                                "previous" to "Anterior",
-                            ).forEach { (k, t) ->
-                                DeckSoftChip(
-                                    label = t,
-                                    selected = secondaryId == k,
-                                    onClick = { secondaryId = k },
-                                )
-                            }
-                        }
-                    }
-
-                    "MACRO" -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "Passos da Macro (${macroSteps.size})",
-                                color = StudioColors.Muted,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                if (addingStep) "Fechar" else "+ Passo",
-                                color = StudioColors.Mint,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(StudioColors.Mint.copy(alpha = 0.16f))
-                                    .clickable { addingStep = !addingStep }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-
-                        if (macroSteps.isEmpty() && !addingStep) {
-                            Text(
-                                "Nenhum passo adicionado ainda.",
-                                color = StudioColors.Muted,
-                                fontSize = 11.sp,
-                            )
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            macroSteps.forEachIndexed { idx, step ->
-                                FluidSurface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    radius = 12.dp,
-                                    containerColor = Color.White.copy(alpha = 0.05f),
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            "${idx + 1}",
-                                            color = StudioColors.Cyan,
-                                            fontSize = 10.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            style = TabularStyle,
-                                            modifier = Modifier
-                                                .background(StudioColors.Cyan.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
-                                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                                        )
-                                        Text(
-                                            describeMacroStep(step, config),
-                                            color = StudioColors.Text,
-                                            fontSize = 11.5.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Icon(
-                                            Icons.Default.Close,
-                                            contentDescription = "Remover passo",
-                                            tint = StudioColors.Danger,
-                                            modifier = Modifier
-                                                .size(16.dp)
-                                                .clickable {
-                                                    macroSteps = macroSteps.filterIndexed { i, _ -> i != idx }
-                                                },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (addingStep) {
-                            FluidSurface(
-                                modifier = Modifier.fillMaxWidth(),
-                                radius = 14.dp,
-                                containerColor = Color.White.copy(alpha = 0.05f),
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        "Novo passo",
-                                        color = StudioColors.Mint,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        MacroStepActionOptions.forEach { (k, t) ->
-                                            DeckSoftChip(
-                                                label = t,
-                                                selected = stepAction == k,
-                                                compact = true,
-                                                onClick = {
-                                                    stepAction = k
-                                                    when (k) {
-                                                        "SET_INPUT_MUTE", "SET_INPUT_FX" -> {
-                                                            if (config.inputs.none { it.id == stepTargetId }) {
-                                                                stepTargetId = config.inputs.firstOrNull()?.id ?: ""
-                                                            }
-                                                            stepValueDb = 1f
-                                                        }
-                                                        "ADJUST_INPUT_VOLUME" -> {
-                                                            if (config.inputs.none { it.id == stepTargetId }) {
-                                                                stepTargetId = config.inputs.firstOrNull()?.id ?: ""
-                                                            }
-                                                            stepValueDb = 3f
-                                                        }
-                                                        "SET_INPUT_VOLUME" -> {
-                                                            if (config.inputs.none { it.id == stepTargetId }) {
-                                                                stepTargetId = config.inputs.firstOrNull()?.id ?: ""
-                                                            }
-                                                            stepValueDb = 0f
-                                                        }
-                                                        "TOGGLE_INPUT_MUTE" -> {
-                                                            if (config.inputs.none { it.id == stepTargetId }) {
-                                                                stepTargetId = config.inputs.firstOrNull()?.id ?: ""
-                                                            }
-                                                        }
-                                                        "TOGGLE_ROUTE" -> {
-                                                            if (config.inputs.none { it.id == stepTargetId }) {
-                                                                stepTargetId = config.inputs.firstOrNull()?.id ?: ""
-                                                            }
-                                                            stepTargetKind = "hw"
-                                                            stepSecondaryId = config.hwOutputs.firstOrNull()?.id ?: ""
-                                                        }
-                                                        "TOGGLE_OUTPUT_MUTE" -> {
-                                                            stepTargetKind = "hw"
-                                                            stepTargetId = config.hwOutputs.firstOrNull()?.id ?: ""
-                                                        }
-                                                        "APPLY_PERSONA" -> {
-                                                            if (config.inputs.none { it.id == stepTargetId }) {
-                                                                stepTargetId = config.inputs.firstOrNull()?.id ?: ""
-                                                            }
-                                                            stepSecondaryId = config.personas.firstOrNull()?.id ?: ""
-                                                        }
-                                                        "PLAY_SFX" -> {
-                                                            if (config.sfxClips.none { it.id == stepTargetId }) {
-                                                                stepTargetId = config.sfxClips.firstOrNull()?.id ?: ""
-                                                            }
-                                                        }
-                                                        "STOP_ALL_SFX" -> {
-                                                            stepTargetId = ""
-                                                        }
-                                                        "MEDIA" -> {
-                                                            stepSecondaryId = "play_pause"
-                                                        }
-                                                    }
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    when (stepAction) {
-                                        "SET_INPUT_MUTE", "SET_INPUT_FX", "SET_INPUT_VOLUME", "ADJUST_INPUT_VOLUME", "TOGGLE_INPUT_MUTE" -> {
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                verticalArrangement = Arrangement.spacedBy(5.dp),
-                                            ) {
-                                                config.inputs.forEach { ch ->
-                                                    DeckSoftChip(
-                                                        label = ch.name,
-                                                        selected = stepTargetId == ch.id,
-                                                        compact = true,
-                                                        onClick = { stepTargetId = ch.id },
-                                                    )
-                                                }
-                                            }
-                                            when (stepAction) {
-                                                "SET_INPUT_MUTE", "SET_INPUT_FX" -> {
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                        DeckSoftChip(
-                                                            label = if (stepAction == "SET_INPUT_MUTE") "Mute ON" else "FX ON",
-                                                            selected = stepValueDb > 0f,
-                                                            compact = true,
-                                                            onClick = { stepValueDb = 1f },
-                                                        )
-                                                        DeckSoftChip(
-                                                            label = if (stepAction == "SET_INPUT_MUTE") "Mute OFF" else "FX OFF",
-                                                            selected = stepValueDb <= 0f,
-                                                            compact = true,
-                                                            onClick = { stepValueDb = 0f },
-                                                        )
-                                                    }
-                                                }
-                                                "SET_INPUT_VOLUME" -> {
-                                                    Text(
-                                                        "Alvo: ${formatAbsDb(stepValueDb)}",
-                                                        color = StudioColors.Mint,
-                                                        fontSize = 11.sp,
-                                                        fontFamily = FontFamily.Monospace,
-                                                        style = TabularStyle,
-                                                    )
-                                                    Slider(
-                                                        value = stepValueDb.coerceIn(-60f, 12f),
-                                                        onValueChange = { stepValueDb = it },
-                                                        valueRange = -60f..12f,
-                                                        colors = SliderDefaults.colors(
-                                                            thumbColor = StudioColors.Mint,
-                                                            activeTrackColor = StudioColors.Mint,
-                                                            inactiveTrackColor = Color.White.copy(alpha = 0.08f),
-                                                        ),
-                                                    )
-                                                }
-                                                "ADJUST_INPUT_VOLUME" -> {
-                                                    RelativeDbSelector(
-                                                        valueDb = stepValueDb,
-                                                        onValueChange = { stepValueDb = it },
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        "TOGGLE_ROUTE" -> {
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                verticalArrangement = Arrangement.spacedBy(5.dp),
-                                            ) {
-                                                config.inputs.forEach { ch ->
-                                                    DeckSoftChip(
-                                                        label = ch.name,
-                                                        selected = stepTargetId == ch.id,
-                                                        compact = true,
-                                                        onClick = { stepTargetId = ch.id },
-                                                    )
-                                                }
-                                            }
-                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                DeckSoftChip(
-                                                    label = "HW",
-                                                    selected = stepTargetKind == "hw",
-                                                    compact = true,
-                                                    onClick = {
-                                                        stepTargetKind = "hw"
-                                                        stepSecondaryId = config.hwOutputs.firstOrNull()?.id ?: ""
-                                                    },
-                                                )
-                                                DeckSoftChip(
-                                                    label = "Bus",
-                                                    selected = stepTargetKind == "bus",
-                                                    accent = StudioColors.Cyan,
-                                                    compact = true,
-                                                    onClick = {
-                                                        stepTargetKind = "bus"
-                                                        stepSecondaryId = config.buses.firstOrNull()?.id ?: ""
-                                                    },
-                                                )
-                                            }
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                verticalArrangement = Arrangement.spacedBy(5.dp),
-                                            ) {
-                                                if (stepTargetKind == "bus") {
-                                                    config.buses.forEach { bus ->
-                                                        DeckSoftChip(
-                                                            label = bus.name,
-                                                            selected = stepSecondaryId == bus.id,
-                                                            accent = StudioColors.Cyan,
-                                                            compact = true,
-                                                            onClick = { stepSecondaryId = bus.id },
-                                                        )
-                                                    }
-                                                } else {
-                                                    config.hwOutputs.forEach { hw ->
-                                                        DeckSoftChip(
-                                                            label = hw.name,
-                                                            selected = stepSecondaryId == hw.id,
-                                                            compact = true,
-                                                            onClick = { stepSecondaryId = hw.id },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        "TOGGLE_OUTPUT_MUTE" -> {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                DeckSoftChip(
-                                                    label = "HW",
-                                                    selected = stepTargetKind == "hw",
-                                                    compact = true,
-                                                    onClick = {
-                                                        stepTargetKind = "hw"
-                                                        stepTargetId = config.hwOutputs.firstOrNull()?.id ?: ""
-                                                    },
-                                                )
-                                                DeckSoftChip(
-                                                    label = "Bus",
-                                                    selected = stepTargetKind == "bus",
-                                                    accent = StudioColors.Cyan,
-                                                    compact = true,
-                                                    onClick = {
-                                                        stepTargetKind = "bus"
-                                                        stepTargetId = config.buses.firstOrNull()?.id ?: ""
-                                                    },
-                                                )
-                                            }
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                verticalArrangement = Arrangement.spacedBy(5.dp),
-                                            ) {
-                                                if (stepTargetKind == "bus") {
-                                                    config.buses.forEach { bus ->
-                                                        DeckSoftChip(
-                                                            label = bus.name,
-                                                            selected = stepTargetId == bus.id,
-                                                            accent = StudioColors.Cyan,
-                                                            compact = true,
-                                                            onClick = { stepTargetId = bus.id },
-                                                        )
-                                                    }
-                                                } else {
-                                                    config.hwOutputs.forEach { hw ->
-                                                        DeckSoftChip(
-                                                            label = hw.name,
-                                                            selected = stepTargetId == hw.id,
-                                                            compact = true,
-                                                            onClick = { stepTargetId = hw.id },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        "APPLY_PERSONA" -> {
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                verticalArrangement = Arrangement.spacedBy(5.dp),
-                                            ) {
-                                                config.inputs.forEach { ch ->
-                                                    DeckSoftChip(
-                                                        label = ch.name,
-                                                        selected = stepTargetId == ch.id,
-                                                        compact = true,
-                                                        onClick = { stepTargetId = ch.id },
-                                                    )
-                                                }
-                                            }
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                verticalArrangement = Arrangement.spacedBy(5.dp),
-                                            ) {
-                                                config.personas.forEach { p ->
-                                                    DeckSoftChip(
-                                                        label = p.name,
-                                                        selected = stepSecondaryId == p.id,
-                                                        accent = StudioColors.Purple,
-                                                        compact = true,
-                                                        onClick = { stepSecondaryId = p.id },
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        "PLAY_SFX" -> {
-                                            SfxClipPicker(
-                                                sfxClips = config.sfxClips,
-                                                selectedClipId = stepTargetId,
-                                                onSelect = { clip -> stepTargetId = clip.id },
-                                                onManualIdChange = { stepTargetId = it },
-                                                compact = true,
-                                            )
-                                        }
-
-                                        "STOP_ALL_SFX" -> {
-                                            Text(
-                                                "Para todos os áudios SFX ativos.",
-                                                color = StudioColors.Muted,
-                                                fontSize = 10.5.sp,
-                                            )
-                                        }
-
-                                        "MEDIA" -> {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                listOf(
-                                                    "play_pause" to "Play/Pause",
-                                                    "next" to "Próxima",
-                                                    "previous" to "Anterior",
-                                                ).forEach { (k, t) ->
-                                                    DeckSoftChip(
-                                                        label = t,
-                                                        selected = stepSecondaryId == k,
-                                                        compact = true,
-                                                        onClick = { stepSecondaryId = k },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(StudioColors.Mint.copy(alpha = 0.18f))
-                                            .clickable {
-                                                val newStep = DeckMacroStep(
-                                                    actionType = stepAction,
-                                                    targetId = stepTargetId,
-                                                    targetKind = stepTargetKind,
-                                                    secondaryId = stepSecondaryId,
-                                                    valueDb = stepValueDb,
-                                                )
-                                                macroSteps = macroSteps + newStep
-                                            }
-                                            .padding(vertical = 8.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            "+ Adicionar Passo",
-                                            color = StudioColors.Mint,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Color picker
-                Text("Cor", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    deckColorOptions().forEach { (key, color) ->
-                        val selected = colorKey == key
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) color else color.copy(alpha = 0.78f))
-                                .clickable { colorKey = key },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (selected) {
-                                Icon(
-                                    Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = if (color.luminance() > 0.45f) Color(0xFF0A0C0F) else Color(0xFFF5F7FA),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Icon picker
-                Text("Ícone", color = StudioColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    DeckIconOptions.forEach { (key, vec) ->
-                        val selected = iconKey == key
-                        val accent = deckColor(colorKey)
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) accent.copy(alpha = 0.24f)
-                                    else Color.White.copy(alpha = 0.055f),
-                                )
-                                .clickable { iconKey = key },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = vec,
-                                contentDescription = key,
-                                tint = if (selected) accent else StudioColors.Muted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-
-                // Home screen widget pinning toggle
-                FluidSurface(
-                    modifier = Modifier.fillMaxWidth(),
-                    radius = 12.dp,
-                    containerColor = Color.White.copy(alpha = 0.05f),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = "Exibir no Widget",
-                                color = if (canEnablePin) StudioColors.Text else StudioColors.Muted,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text = if (!canEnablePin) {
-                                    "Limite de $MaxWidgetPinnedButtons botões no widget"
-                                } else {
-                                    "Atalho na tela inicial"
-                                },
-                                color = if (!canEnablePin) StudioColors.Amber else StudioColors.Muted,
-                                fontSize = 10.5.sp,
-                            )
-                        }
-                        Text(
-                            text = "$currentPinnedTotal/$MaxWidgetPinnedButtons",
-                            color = if (pinnedToWidget) StudioColors.Mint else StudioColors.Dim,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            style = TabularStyle,
-                        )
-                        Switch(
-                            checked = pinnedToWidget,
-                            onCheckedChange = { wantPin ->
-                                if (!wantPin || totalPinnedElsewhere < MaxWidgetPinnedButtons) {
-                                    pinnedToWidget = wantPin
-                                }
-                            },
-                            enabled = canEnablePin,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = StudioColors.AccentFg,
-                                checkedTrackColor = StudioColors.Mint,
-                                uncheckedThumbColor = StudioColors.Muted,
-                                uncheckedTrackColor = Color.White.copy(alpha = 0.08f),
-                                uncheckedBorderColor = Color.Transparent,
-                                disabledUncheckedThumbColor = StudioColors.Dim,
-                                disabledUncheckedTrackColor = Color.White.copy(alpha = 0.04f),
-                                disabledUncheckedBorderColor = Color.Transparent,
-                            ),
-                        )
-                    }
-                }
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (!isNew) {
-                    TextButton(onClick = onDelete) {
-                        Text("Excluir", color = StudioColors.Danger)
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = StudioColors.Muted)
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val trimmed = label.trim().ifBlank { "Atalho" }
-                    onSave(
-                        initial.copy(
-                            label = trimmed,
-                            colorKey = colorKey,
-                            iconKey = iconKey,
-                            actionType = actionType,
-                            targetId = targetId,
-                            targetKind = targetKind,
-                            secondaryId = secondaryId,
-                            valueDb = valueDb,
-                            macroSteps = if (actionType == "MACRO") macroSteps else emptyList(),
-                            pinnedToWidget = pinnedToWidget,
-                        )
-                    )
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = StudioColors.Mint,
-                    contentColor = StudioColors.AccentFg,
-                ),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Text("Salvar", color = StudioColors.AccentFg, fontWeight = FontWeight.SemiBold)
-            }
-        },
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun RelativeDbSelector(
+internal fun RelativeDbSelector(
     valueDb: Float,
     onValueChange: (Float) -> Unit,
 ) {
@@ -2924,7 +1847,7 @@ private fun RelativeDbSelector(
 }
 
 @Composable
-private fun SfxClipPicker(
+internal fun SfxClipPicker(
     sfxClips: List<SfxClip>,
     selectedClipId: String,
     onSelect: (SfxClip) -> Unit,

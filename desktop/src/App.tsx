@@ -360,6 +360,7 @@ export default function App() {
   }
 
   const renderDevices = devices.filter((d) => d.kind === "render");
+  const hideThirdPartyDevices = config.hide_third_party_audio_devices ?? true;
 
   const addInputChannel = () => {
     const idx = config.inputs.length + 1;
@@ -849,6 +850,7 @@ export default function App() {
                 density={uiSettings.density}
                 corners={uiSettings.corners}
                 showFaderTicks={uiSettings.showFaderTicks}
+                hideThirdPartyDevices={hideThirdPartyDevices}
                 canRemove={config.inputs.length > 1}
                 onRefreshSources={refreshSources}
                 onUpdate={(updated) =>
@@ -922,6 +924,7 @@ export default function App() {
                 density={uiSettings.density}
                 corners={uiSettings.corners}
                 showFaderTicks={uiSettings.showFaderTicks}
+                hideThirdPartyDevices={hideThirdPartyDevices}
                 canRemove={config.hw_outputs.length > 1}
                 onUpdate={(updated) =>
                   commitConfig({
@@ -995,6 +998,7 @@ export default function App() {
                 density={uiSettings.density}
                 corners={uiSettings.corners}
                 showFaderTicks={uiSettings.showFaderTicks}
+                hideThirdPartyDevices={hideThirdPartyDevices}
                 statsActive={activeStatsBusId === bus.id}
                 canRemove={config.buses.length > 1}
                 onToggleStats={() =>
@@ -1236,6 +1240,12 @@ export default function App() {
             commitConfig({
               ...config,
               silent_sink_device_id: deviceId,
+            })
+          }
+          onChangeHideThirdPartyDevices={(hide) =>
+            commitConfig({
+              ...config,
+              hide_third_party_audio_devices: hide,
             })
           }
           onChangeLatencyProfile={(profile: LatencyProfile) =>

@@ -25,6 +25,7 @@ import {
   LassoRule,
 } from "../types/mixer";
 import { formatDb } from "../utils/dspMath";
+import { filterSelectableDevices } from "../utils/audioDevices";
 import { FaderMeter } from "./FaderMeter";
 
 export interface SubmixTarget {
@@ -45,6 +46,7 @@ interface InputStripProps {
   density?: ColumnDensity;
   corners?: CornerStyle;
   showFaderTicks?: boolean;
+  hideThirdPartyDevices?: boolean;
   canRemove: boolean;
   onRefreshSources: () => void;
   onUpdate: (updated: ChannelStripConfig) => void;
@@ -95,6 +97,7 @@ export const InputStrip: React.FC<InputStripProps> = ({
   density = "compact",
   corners = "rounded",
   showFaderTicks = true,
+  hideThirdPartyDevices = true,
   canRemove,
   onRefreshSources,
   onUpdate,
@@ -108,6 +111,29 @@ export const InputStrip: React.FC<InputStripProps> = ({
   const captureDevs = devices.filter((d) => d.kind === "capture");
   const renderDevs = devices.filter((d) => d.kind === "render");
   const extraSources = channel.extra_sources ?? [];
+
+  const preservedDeviceIds: string[] = [];
+  if (
+    channel.source.kind === "HardwareMic" ||
+    channel.source.kind === "SystemLoopback"
+  ) {
+    preservedDeviceIds.push(channel.source.device_id);
+  }
+  for (const ex of extraSources) {
+    if (ex.kind === "HardwareMic" || ex.kind === "SystemLoopback") {
+      preservedDeviceIds.push(ex.device_id);
+    }
+  }
+  const selectableCaptureDevs = filterSelectableDevices(
+    captureDevs,
+    hideThirdPartyDevices,
+    preservedDeviceIds
+  );
+  const selectableRenderDevs = filterSelectableDevices(
+    renderDevs,
+    hideThirdPartyDevices,
+    preservedDeviceIds
+  );
 
   const routedWindowsCount =
     channel.source.kind === "SystemLoopback"
@@ -320,9 +346,9 @@ export const InputStrip: React.FC<InputStripProps> = ({
       <optgroup label="Soundboard">
         <option value="soundboard">Soundboard (SFX)</option>
       </optgroup>
-      {captureDevs.length > 0 && (
+      {selectableCaptureDevs.length > 0 && (
         <optgroup label="Microphones / Inputs">
-          {captureDevs.map((d) => (
+          {selectableCaptureDevs.map((d) => (
             <option key={d.id} value={`mic:${d.id}`}>
               {d.name}
             </option>
@@ -338,9 +364,9 @@ export const InputStrip: React.FC<InputStripProps> = ({
           ))}
         </optgroup>
       )}
-      {renderDevs.length > 0 && (
+      {selectableRenderDevs.length > 0 && (
         <optgroup label="System / Virtual Cables">
-          {renderDevs.map((d) => (
+          {selectableRenderDevs.map((d) => (
             <option key={d.id} value={`sys:${d.id}`}>
               {d.name}
             </option>
