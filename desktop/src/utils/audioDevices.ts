@@ -4,7 +4,7 @@ const VB_CABLE_FAMILY_RE =
   /(vb-audio|hi-fi cable|cable input|cable output|cable-[a-d])/i;
 
 const THIRD_PARTY_PATTERNS_RE =
-  /(patchd|steelseries sonar|\bsonar\b|elgato wave|wave link|wavelink|nvidia broadcast|krisp|voicemod|razer thx|thx spatial|virtual audio cable|steam streaming|oculus virtual)/i;
+  /(patchd|steelseries sonar|\bsonar\b|elgato wave|wave link|wavelink|nvidia broadcast|krisp|voicemod|razer thx|thx spatial|steam streaming|oculus virtual)/i;
 
 /**
  * Classifies virtual/routing audio endpoints created by other audio apps.

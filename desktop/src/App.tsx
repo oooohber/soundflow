@@ -118,6 +118,12 @@ export default function App() {
   }, [uiSettings]);
 
   useEffect(() => {
+    if (uiSettings.interfaceMode === "simple" && activeView === "apps") {
+      setActiveView("mixer");
+    }
+  }, [uiSettings.interfaceMode, activeView]);
+
+  useEffect(() => {
     let cancelled = false;
     if (!media.thumbnail_b64) {
       setAmbient(null);
@@ -673,6 +679,7 @@ export default function App() {
         openAppsCount={apps.filter((a) => a.is_open !== false).length}
         sfxCount={config.sfx_clips?.length ?? 0}
         activeView={activeView}
+        interfaceMode={uiSettings.interfaceMode}
         onSelectView={(v) => {
           if (v === "apps") {
             refreshSources();
@@ -742,10 +749,29 @@ export default function App() {
         {/* INPUTS SECTION */}
         <section className="flex flex-col min-w-fit min-h-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3 px-0.5">
-            <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-[11px] font-semibold tracking-[0.12em] uppercase text-sf-text-muted">
-                Inputs
-              </span>
+            <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] font-semibold tracking-[0.12em] uppercase text-sf-text-muted">
+                  Inputs
+                </span>
+                <div className="flex items-center gap-1 bg-sf-glass rounded-full px-1 py-0.5 text-[11px] font-mono sf-tabular">
+                  <button
+                    onClick={removeLastInput}
+                    className="w-5 h-5 rounded-full flex items-center justify-center text-sf-text-muted hover:text-sf-text hover:bg-sf-glass-hover transition-[background-color,color,transform] duration-150 ease-sf-out active:scale-[0.92]"
+                    title="Remove last input"
+                  >
+                    <Minus className="w-3 h-3" />
+                  </button>
+                  <span className="px-1 text-sf-text min-w-[16px] text-center">{config.inputs.length}</span>
+                  <button
+                    onClick={addInputChannel}
+                    className="w-5 h-5 rounded-full flex items-center justify-center text-sf-text-muted hover:text-sf-accent hover:bg-sf-glass-hover transition-[background-color,color,transform] duration-150 ease-sf-out active:scale-[0.92]"
+                    title="Add input channel"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
               {/* Minimalist borderless submix focus pills */}
               <HWheelDiv
                 className="flex items-center gap-0.5 bg-sf-glass rounded-full p-0.5 sf-no-scrollbar overflow-x-auto max-w-full"
@@ -796,7 +822,7 @@ export default function App() {
                 })}
               </HWheelDiv>
             </div>
-            <div className="flex items-center gap-2">
+            {uiSettings.interfaceMode === "default" && (
               <button
                 onClick={async () => {
                   try {
@@ -807,30 +833,13 @@ export default function App() {
                     console.error("Auto-patch error", err);
                   }
                 }}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sf-glass hover:bg-sf-glass-hover text-[10px] font-semibold text-sf-accent transition-[background-color,transform] duration-150 ease-sf-out active:scale-[0.96]"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sf-glass hover:bg-sf-glass-hover text-[10px] font-semibold text-sf-accent shrink-0 transition-[background-color,transform] duration-150 ease-sf-out active:scale-[0.96]"
                 title="Auto-patch all inputs, outputs, and buses"
               >
                 <Wand2 className="w-3 h-3" />
                 <span>Auto-Patch</span>
               </button>
-              <div className="flex items-center gap-1 bg-sf-glass rounded-full px-1 py-0.5 text-[11px] font-mono sf-tabular">
-                <button
-                  onClick={removeLastInput}
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-sf-text-muted hover:text-sf-text hover:bg-sf-glass-hover transition-[background-color,color,transform] duration-150 ease-sf-out active:scale-[0.92]"
-                  title="Remove last input"
-                >
-                  <Minus className="w-3 h-3" />
-                </button>
-                <span className="px-1 text-sf-text min-w-[16px] text-center">{config.inputs.length}</span>
-                <button
-                  onClick={addInputChannel}
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-sf-text-muted hover:text-sf-accent hover:bg-sf-glass-hover transition-[background-color,color,transform] duration-150 ease-sf-out active:scale-[0.92]"
-                  title="Add input channel"
-                >
-                  <Plus className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
+            )}
           </div>
 
           <HWheelDiv

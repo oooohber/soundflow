@@ -40,6 +40,7 @@ import {
   ColumnDensity,
   CornerStyle,
   GlobalHotkey,
+  InterfaceMode,
   LatencyProfile,
   MixerConfig,
   PaletteHarmony,
@@ -124,6 +125,12 @@ const CORNER_OPTIONS: { id: CornerStyle; label: string }[] = [
   { id: "sharp", label: "Reto" },
 ];
 
+const INTERFACE_MODE_OPTIONS: { id: InterfaceMode; label: string; desc: string }[] = [
+  { id: "default", label: "Padrão", desc: "Completo" },
+  { id: "simple", label: "Simples", desc: "Sem Apps · Clean" },
+  { id: "ruler", label: "Régua", desc: "Com Apps · Clean" },
+];
+
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   config,
   renderDevices,
@@ -152,7 +159,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [healthMsg, setHealthMsg] = useState<string | null>(null);
   const [capturingId, setCapturingId] = useState<string | null>(null);
   const FIXED_UPDATE_REPO = "oooohber/soundflow";
-  const [appVersion, setAppVersion] = useState<string>("0.9.1");
+  const [appVersion, setAppVersion] = useState<string>("0.9.2");
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
@@ -753,6 +760,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="space-y-3 pt-2 border-t border-white/[0.06]">
                 <div className="space-y-2">
                   <div className="text-[10px] font-mono tracking-wider text-sf-text-muted uppercase">
+                    Modelo de interface
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {INTERFACE_MODE_OPTIONS.map((opt) => {
+                      const active = uiSettings.interfaceMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          onClick={() =>
+                            onChangeUiSettings({
+                              ...uiSettings,
+                              interfaceMode: opt.id,
+                            })
+                          }
+                          className={`p-2.5 rounded-xl text-center transition duration-150 ease-sf-out active:scale-[0.98] ${
+                            active
+                              ? "bg-sf-accent/12 ring-1 ring-sf-accent/40 text-sf-text"
+                              : "bg-sf-glass hover:bg-sf-glass-hover text-sf-text-muted hover:text-sf-text"
+                          }`}
+                        >
+                          <div className="text-[11px] font-mono font-bold">
+                            {opt.label}
+                          </div>
+                          <div className="text-[10px] text-sf-text-dim mt-0.5">
+                            {opt.desc}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="text-[10px] text-sf-text-dim">
+                    {uiSettings.interfaceMode === "simple"
+                      ? "Oculta a aba Apps, o botão Auto-Patch e troca a telemetria por um único botão Latency."
+                      : uiSettings.interfaceMode === "ruler"
+                        ? "Mantém a aba Apps, oculta o botão Auto-Patch e troca a telemetria por um único botão Latency."
+                        : "Exibe a aba Apps, telemetria completa na barra superior e o botão Auto-Patch."}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-[10px] font-mono tracking-wider text-sf-text-muted uppercase">
                     Largura das colunas
                   </div>
                   <div className="grid grid-cols-3 gap-2">
@@ -995,7 +1043,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     Ocultar dispositivos de outros programas de áudio
                   </div>
                   <div className="text-[11px] text-sf-text-muted">
-                    Oculta entradas e saídas de Voicemeeter, Patchd, Sonar, Wave Link, Krisp, etc. nos seletores e no Auto-Patch. Cabos VB-CABLE continuam visíveis.
+                    Oculta entradas e saídas de Voicemeeter, Patchd, Sonar, Wave Link, Krisp, etc. nos seletores e no Auto-Patch. Cabos VB-CABLE e Virtual Audio Cable (Line 1) continuam visíveis.
                   </div>
                 </div>
                 <button

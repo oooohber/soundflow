@@ -117,7 +117,7 @@ export const PersonaModal: React.FC<PersonaModalProps> = ({
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-sf-tertiary" />
             <span className="text-xs font-mono tracking-widest text-sf-text">
-              USER PERSONAS (SAVED PRESETS)
+              PRESETS SALVOS
             </span>
             {feedback && (
               <span className="px-2 py-0.5 rounded-md bg-sf-accent/15 text-sf-accent text-[10px] font-mono">
@@ -139,7 +139,7 @@ export const PersonaModal: React.FC<PersonaModalProps> = ({
           className="p-4 border-b border-white/[0.06] bg-white/[0.02] space-y-2.5"
         >
           <div className="text-[10px] font-mono text-sf-text-muted">
-            SAVE CURRENT MIXER (ALL FADERS, ROUTES & DSP RACKS) AS A PERSONA:
+            SALVAR MIXER ATUAL (FADERS, ROTAS E RACKS DSP) COMO PRESET:
           </div>
           <div className="flex gap-2">
             <input
@@ -189,10 +189,10 @@ export const PersonaModal: React.FC<PersonaModalProps> = ({
           {presets.length === 0 ? (
             <div className="text-center py-10 space-y-1.5">
               <div className="text-xs text-sf-text-muted font-medium">
-                No user personas saved yet.
+                Nenhum preset salvo ainda.
               </div>
               <div className="text-[11px] text-sf-text-dim">
-                Configure your channels, outputs, and effects, then save a Persona above to switch entire setups in 1 click.
+                Configure seus canais, saídas e efeitos e salve um Preset acima para alternar configurações completas em 1 clique.
               </div>
             </div>
           ) : (

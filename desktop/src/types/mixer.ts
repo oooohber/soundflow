@@ -388,6 +388,7 @@ export type BgTone = "obsidian" | "carbon" | "midnight" | "tinted";
 export type ColorIntensity = "soft" | "balanced" | "vibrant";
 export type ColumnDensity = "compact" | "normal" | "wide";
 export type CornerStyle = "rounded" | "pill" | "sharp";
+export type InterfaceMode = "default" | "simple" | "ruler";
 
 export interface UiSettings {
   palette: PalettePreset;
@@ -398,6 +399,7 @@ export interface UiSettings {
   density: ColumnDensity;
   corners: CornerStyle;
   showFaderTicks: boolean;
+  interfaceMode: InterfaceMode;
   /** Legacy field kept only for transparent localStorage migration */
   accent?: string;
 }

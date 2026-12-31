@@ -50,7 +50,6 @@ pub fn is_third_party_audio_app_device(name: &str) -> bool {
         || l.contains("voicemod")
         || l.contains("razer thx")
         || l.contains("thx spatial")
-        || l.contains("virtual audio cable")
         || l.contains("steam streaming")
         || l.contains("oculus virtual")
     {
@@ -586,6 +585,9 @@ mod tests {
         assert!(!is_third_party_audio_app_device(
             "CABLE-D Output (VB-Audio Cable D)"
         ));
+        assert!(!is_third_party_audio_app_device(
+            "Line 1 (Virtual Audio Cable)"
+        ));
     }
 
     #[test]
@@ -615,7 +617,6 @@ mod tests {
             "Voicemod Virtual Audio Device",
             "Razer THX Spatial Audio",
             "THX Spatial - Synapse",
-            "Line 1 (Virtual Audio Cable)",
             "Steam Streaming Speakers",
             "Headphones (Oculus Virtual Audio Device)",
         ];

@@ -73,7 +73,7 @@ try {
         $checksumArgs.ApkPath = (Resolve-Path -LiteralPath $ApkPath).Path
     }
     & $checksumScript @checksumArgs
-    if ($LASTEXITCODE -ne 0) {
+    if (-not (Test-Path -LiteralPath $sumsPath)) {
         throw "Falha ao gerar SHA256SUMS.txt"
     }
 

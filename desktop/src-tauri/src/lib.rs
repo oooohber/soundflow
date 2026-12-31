@@ -1897,7 +1897,7 @@ mod tests {
             "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)",
             true
         ));
-        assert!(!is_valid_virtual_bus_endpoint(
+        assert!(is_valid_virtual_bus_endpoint(
             "Line 1 (Virtual Audio Cable)",
             true
         ));
@@ -2037,10 +2037,10 @@ mod tests {
         assert_ne!(cfg.hw_outputs[1].device_id.as_deref(), Some("ren-vm"));
         assert_ne!(cfg.hw_outputs[1].device_id.as_deref(), Some("ren-patchd"));
 
-        // Buses pick VB-CABLE and Hi-Fi Cable, never Voicemeeter/VAC/Patchd
+        // Buses pick VB-CABLE, Hi-Fi Cable, and Virtual Audio Cable (Line 1), never Voicemeeter/Patchd
         assert_eq!(cfg.buses[0].device_id.as_deref(), Some("ren-vbcable"));
         assert_eq!(cfg.buses[1].device_id.as_deref(), Some("ren-hifi"));
-        assert_eq!(cfg.buses[2].device_id, None);
+        assert_eq!(cfg.buses[2].device_id.as_deref(), Some("ren-vac"));
 
         // MIC picks real mic, never Krisp or NVIDIA Broadcast
         let mic = cfg.inputs.iter().find(|c| c.name == "MIC").unwrap();
@@ -2056,7 +2056,6 @@ mod tests {
         for ch in &cfg.inputs {
             if let InputSource::SystemLoopback { ref device_id, .. } = ch.source {
                 assert_ne!(device_id, "ren-vm");
-                assert_ne!(device_id, "ren-vac");
                 assert_ne!(device_id, "ren-sonar");
                 assert_ne!(device_id, "ren-patchd");
             }

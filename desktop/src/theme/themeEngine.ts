@@ -1,6 +1,7 @@
 import {
   BgTone,
   ColorIntensity,
+  InterfaceMode,
   PaletteHarmony,
   PalettePreset,
   UiSettings,
@@ -240,6 +241,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   density: "compact",
   corners: "rounded",
   showFaderTicks: true,
+  interfaceMode: "default",
 };
 
 // ---------------- Color Math (sRGB <-> Linear <-> OKLab <-> OKLCH) ----------------
@@ -622,6 +624,7 @@ export function loadUiSettings(): UiSettings {
     ];
     const validBgs: BgTone[] = ["obsidian", "carbon", "midnight", "tinted"];
     const validIntensities: ColorIntensity[] = ["soft", "balanced", "vibrant"];
+    const validModes: InterfaceMode[] = ["default", "simple", "ruler"];
 
     const palette: PalettePreset =
       parsed.palette && validPalettes.includes(parsed.palette)
@@ -655,6 +658,10 @@ export function loadUiSettings(): UiSettings {
         typeof parsed.showFaderTicks === "boolean"
           ? parsed.showFaderTicks
           : DEFAULT_UI_SETTINGS.showFaderTicks,
+      interfaceMode:
+        parsed.interfaceMode && validModes.includes(parsed.interfaceMode)
+          ? parsed.interfaceMode
+          : DEFAULT_UI_SETTINGS.interfaceMode,
     };
   } catch {
     return { ...DEFAULT_UI_SETTINGS };
@@ -672,6 +679,7 @@ export function saveUiSettings(settings: UiSettings): void {
       density: settings.density,
       corners: settings.corners,
       showFaderTicks: settings.showFaderTicks,
+      interfaceMode: settings.interfaceMode,
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
   } catch {

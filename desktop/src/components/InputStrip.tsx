@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
-  Layers,
   Plus,
   RefreshCw,
   SlidersHorizontal,
@@ -84,6 +83,25 @@ function sourceShortLabel(s: InputSource): string {
       return "Soundboard (SFX)";
   }
 }
+
+const XlrIcon: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12.5" r="8.5" />
+    <path d="M9.5 4.2V2.8h5v1.4" />
+    <circle cx="8.6" cy="11.2" r="1.25" fill="currentColor" stroke="none" />
+    <circle cx="15.4" cy="11.2" r="1.25" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="16.2" r="1.25" fill="currentColor" stroke="none" />
+  </svg>
+);
 
 export const InputStrip: React.FC<InputStripProps> = ({
   channel,
@@ -449,7 +467,7 @@ export const InputStrip: React.FC<InputStripProps> = ({
                 : "App Routing — route Windows apps onto this input"
             }
           >
-            <Layers className="w-3.5 h-3.5" />
+            <XlrIcon className="w-3.5 h-3.5" />
             {totalLassoCount > 0 && (
               <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-sf-bg text-sf-secondary text-[8px] font-mono sf-tabular font-bold flex items-center justify-center">
                 {totalLassoCount}
